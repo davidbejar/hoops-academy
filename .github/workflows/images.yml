@@ -12,21 +12,62 @@ name: images
 # image); web `web-image.cdx.json` (Trivy). Same commands locally: scripts/sbom.sh.
 # The scan, SBOM and push steps of every job are the composite action .github/actions/image-publish; the chart tests
 # are the `helm-chart-tests` job of ci.yml (this workflow gates no push on them, so it no longer repeats them).
+# After CI only (AG-02, AG-08, TM-03, ADR-0080): on main the job `wait-for-ci` waits for the push runs of `ci`, `codeql`
+# and `semgrep` on the same commit and fails unless all three are green; the image jobs need it, so nothing is built,
+# scanned or pushed for a red or unfinished commit. Still the push trigger, not `workflow_run`: under workflow_run
+# github.sha is the default branch's head, not the commit CI checked, and the tag, signature and provenance would name
+# the wrong commit. A dispatch from another branch builds and scans without waiting and never pushes.
+# Signed (TM-08, ADR-0080): every pushed digest is signed with cosign, keyless, under this workflow's identity
+# (Sigstore's Fulcio and the public Rekor log), and gets a SLSA build provenance attestation (actions/attest) in the
+# repository's attestation store; docs/runbooks/release.md shows both verify commands. Hence `id-token: write` and
+# `attestations: write` in the four image jobs, and nowhere else (scripts/tests/test_ci_gates.py).
 on:
   push:
     branches: [main]
-    paths: ['services/**', 'libs/**', 'apps/web/**', 'deploy/containers/**', 'infra/db/**', 'pom.xml', 'scripts/sbom.sh', '.github/workflows/images.yml', '.github/actions/image-publish/**']
+    paths: ['services/**', 'libs/**', 'apps/web/**', 'deploy/containers/**', 'infra/db/**', 'pom.xml', 'scripts/sbom.sh', '.github/workflows/images.yml', '.github/actions/image-publish/**', '.github/scripts/wait_for_ci.py']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  wait-for-ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      push: ${{ steps.gate.outputs.push }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        name: Green ci, codeql and semgrep for this commit (main only)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MAIN: ${{ github.ref == 'refs/heads/main' }}
+          REGISTRY_SET: ${{ vars.IMAGE_REGISTRY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$MAIN" = true ]; then
+            python3 -I .github/scripts/wait_for_ci.py --sha "$GITHUB_SHA" ci.yml codeql.yml semgrep.yml
+          else
+            echo "not main: build and scan only, no wait and no push"
+          fi
+          push=false
+          if [ "$MAIN" = true ] && [ "$REGISTRY_SET" = true ]; then push=true; fi
+          echo "push=$push" >> "$GITHUB_OUTPUT"
+
   service:
     runs-on: ubuntu-latest
+    needs: wait-for-ci
     permissions:
       contents: read
       packages: write
+      id-token: write # cosign's keyless certificate and the provenance attestation's (Sigstore, GitHub OIDC)
+      attestations: write # the provenance attestation in the repository's attestation store
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +97,7 @@ jobs:
           name: ${{ matrix.service }}
           image: ${{ env.IMAGE }}
           maven-sbom: 'true'
-          push: ${{ github.ref == 'refs/heads/main' && vars.IMAGE_REGISTRY != '' }}
+          push: ${{ needs.wait-for-ci.result == 'success' && needs.wait-for-ci.outputs.push == 'true' }}
           registry: ${{ vars.IMAGE_REGISTRY }}
           registry-username: ${{ secrets.REGISTRY_USERNAME }}
           registry-password: ${{ secrets.REGISTRY_PASSWORD }}
@@ -64,9 +105,12 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    needs: wait-for-ci
     permissions:
       contents: read
       packages: write
+      id-token: write # cosign's keyless certificate and the provenance attestation's (Sigstore, GitHub OIDC)
+      attestations: write # the provenance attestation in the repository's attestation store
     env:
       IMAGE: localhost/hoops/web:${{ github.sha }}
     steps:
@@ -85,7 +129,7 @@ jobs:
         with:
           name: web
           image: ${{ env.IMAGE }}
-          push: ${{ github.ref == 'refs/heads/main' && vars.IMAGE_REGISTRY != '' }}
+          push: ${{ needs.wait-for-ci.result == 'success' && needs.wait-for-ci.outputs.push == 'true' }}
           registry: ${{ vars.IMAGE_REGISTRY }}
           registry-username: ${{ secrets.REGISTRY_USERNAME }}
           registry-password: ${{ secrets.REGISTRY_PASSWORD }}
@@ -95,9 +139,12 @@ jobs:
   # scan and SBOM list the crates (rustbinary) besides the Debian packages. One SBOM: `pdf-service-image.cdx.json`.
   pdf:
     runs-on: ubuntu-latest
+    needs: wait-for-ci
     permissions:
       contents: read
       packages: write
+      id-token: write # cosign's keyless certificate and the provenance attestation's (Sigstore, GitHub OIDC)
+      attestations: write # the provenance attestation in the repository's attestation store
     env:
       IMAGE: localhost/hoops/pdf-service:${{ github.sha }}
     steps:
@@ -120,7 +167,7 @@ jobs:
         with:
           name: pdf-service
           image: ${{ env.IMAGE }}
-          push: ${{ github.ref == 'refs/heads/main' && vars.IMAGE_REGISTRY != '' }}
+          push: ${{ needs.wait-for-ci.result == 'success' && needs.wait-for-ci.outputs.push == 'true' }}
           registry: ${{ vars.IMAGE_REGISTRY }}
           registry-username: ${{ secrets.REGISTRY_USERNAME }}
           registry-password: ${{ secrets.REGISTRY_PASSWORD }}
@@ -131,9 +178,12 @@ jobs:
   # read-only, migrating as finance_migrator and serving as finance_app, without the broker (consumer off).
   finance:
     runs-on: ubuntu-latest
+    needs: wait-for-ci
     permissions:
       contents: read
       packages: write
+      id-token: write # cosign's keyless certificate and the provenance attestation's (Sigstore, GitHub OIDC)
+      attestations: write # the provenance attestation in the repository's attestation store
     env:
       IMAGE: localhost/hoops/finance-service:${{ github.sha }}
     steps:
@@ -171,7 +221,7 @@ jobs:
         with:
           name: finance-service
           image: ${{ env.IMAGE }}
-          push: ${{ github.ref == 'refs/heads/main' && vars.IMAGE_REGISTRY != '' }}
+          push: ${{ needs.wait-for-ci.result == 'success' && needs.wait-for-ci.outputs.push == 'true' }}
           registry: ${{ vars.IMAGE_REGISTRY }}
           registry-username: ${{ secrets.REGISTRY_USERNAME }}
           registry-password: ${{ secrets.REGISTRY_PASSWORD }}
