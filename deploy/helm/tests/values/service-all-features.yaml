@@ -22,3 +22,8 @@ metrics: {enabled: true, path: /q/metrics}
 # Event broker client (WP71): on through the umbrella's mirror global.events.enabled; offEnv applies only when off.
 global: {events: {enabled: true}, reloader: {enabled: true}, observability: {enabled: true, tracesSampleRatio: "0.25"}}   # reloader: WP87, observability: WP86
 events: {offEnv: {DEMO_EVENTS: "off"}}
+# Migrations in an init container (WP151, TM-01): only it gets migration.secretEnv.
+migration:
+  enabled: true
+  secretEnv:
+    - {name: DEMO_MIGRATOR_PASSWORD, secretName: demo-db-migrator, key: password}

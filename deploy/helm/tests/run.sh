@@ -23,9 +23,11 @@ else bad "chart copies drifted: run scripts/sync-chart-files.sh"; fi
 echo "== library chart (ADR-0068: one copy of what the service sub-charts share)"
 LIB="$CHART/charts/hoops-lib"
 SERVICE_CHARTS=(hoops-service pdf-service finance-service)
+# WP151 (TM-02): Keycloak's NetworkPolicy comes from hoops-lib too; its own helpers stay (it is no service sub-chart).
+LIB_USERS=("${SERVICE_CHARTS[@]}" keycloak)
 grep -qx 'type: library' "$LIB/Chart.yaml" 2>/dev/null && grep -A1 -- '- name: hoops-lib$' "$CHART/Chart.yaml" | grep -q 'version:' \
   && ok "hoops-lib is a library chart and a dependency of the umbrella" || bad "hoops-lib library chart missing from the umbrella"
-for c in "${SERVICE_CHARTS[@]}"; do
+for c in "${LIB_USERS[@]}"; do
   grep -A2 -- '- name: hoops-lib$' "$CHART/charts/$c/Chart.yaml" | grep -q 'repository: file://../hoops-lib' \
     || bad "$c does not declare hoops-lib (repository file://../hoops-lib)"
 done
@@ -44,7 +46,7 @@ standalone() { # a service sub-chart rendered alone: a copy with hoops-lib resol
   echo "$d/$1"; }
 
 echo "== dependency versions (Helm does not compare a vendored chart's version with the one Chart.yaml names)"
-mismatch=$(for c in "$CHART" "${SERVICE_CHARTS[@]/#/$CHART/charts/}"; do
+mismatch=$(for c in "$CHART" "${LIB_USERS[@]/#/$CHART/charts/}"; do
   awk '/^  - name: / {n=$3} /^    version: / && n {print n, $2; n=""}' "$c/Chart.yaml" | while read -r n v; do
     [ "$(sed -n 's/^version: //p' "$CHART/charts/$n/Chart.yaml")" = "$v" ] || printf '%s ' "$c: $n $v"
   done; done)
@@ -53,7 +55,7 @@ mismatch=$(for c in "$CHART" "${SERVICE_CHARTS[@]/#/$CHART/charts/}"; do
 
 echo "== helm lint"
 for c in "$CHART" "$CHART"/charts/*/; do
-  case " ${SERVICE_CHARTS[*]} " in *" $(basename "$c") "*) c=$(standalone "$(basename "$c")") ;; esac
+  case " ${LIB_USERS[*]} " in *" $(basename "$c") "*) c=$(standalone "$(basename "$c")") ;; esac
   if helm lint --strict "$c" -f "$CHART/values-kind.yaml" >"$WORK/lint.txt" 2>&1 || helm lint --strict "$c" >"$WORK/lint.txt" 2>&1; then
     ok "lint $c"
   else bad "lint $c"; cat "$WORK/lint.txt"; fi
@@ -934,6 +936,98 @@ for s in 'global.publicUrl="$url"' 'keycloak.publicUrl="$url"' 'gateway.hostname
 done
 grep -qF -- '-f deploy/helm/hoops/values-cloud.yaml' deploy/cloud/install.sh \
   && ok "deploy/cloud/install.sh installs with values-cloud.yaml and sets every placeholder from the OpenTofu outputs" || bad "install.sh values"
+
+echo "== migrations apart from the serving container (WP151, TM-01, ADR-0079)"
+# A serving container holds only its schema's app role: Flyway (core, game, athlete: QUARKUS_INIT_AND_EXIT) and the Go
+# runner (finance: `finance-service migrate`) run as the migrator in an init container `migrate` of the same pod, which
+# ends before the service container starts; the service container never migrates.
+section() { # section <Deployment> <containers|initContainers> [file]: that list of the pod spec, nothing else
+  doc "$1" Deployment "${3:-$R}" | awk -v k="      $2:" '$0 == k {c=1; next} c && /^      [a-zA-Z]/ {exit} c {print}'; }
+serving_with_migrator() { # workloads of render $1 whose containers (not init containers) name a migrator credential
+  awk 'BEGIN{RS="\n---\n"} { n = split($0, L, "\n"); name = ""; c = 0
+    for (i = 1; i <= n; i++) {
+      if (name == "" && L[i] ~ /^  name: /) name = substr(L[i], 9)
+      if (L[i] == "      containers:") { c = 1; continue }
+      if (c && L[i] ~ /^      [a-zA-Z]/) c = 0
+      if (c && tolower(L[i]) ~ /migrator/) { print name; break } } }' "$1"; }
+left=""
+for f in "$WORK"/*.yaml; do
+  w=$(serving_with_migrator "$f" | tr '\n' ' '); [ -z "$w" ] || left+="$(basename "$f" .yaml): $w; "
+done
+[ -z "$left" ] && ok "no serving container in any render names a migrator Secret or password" || bad "serving containers with a migrator credential: $left"
+for f in "$R" "$WORK/umbrella-cloud.yaml" "$WORK/umbrella-default.yaml"; do
+  for s in core game athlete finance; do
+    [ "$s" = finance ] && [ "$f" = "$WORK/umbrella-default.yaml" ] && continue   # finance is off by default
+    u=$(upper "$s"); init=$(section "$s-service" initContainers "$f"); serving=$(section "$s-service" containers "$f")
+    img=$(echo "$serving" | sed -n 's/^          image: //p')
+    [ "$(echo "$init" | grep -c -- '^        - name: ')" = 1 ] && echo "$init" | grep -qx '        - name: migrate' \
+      && [ -n "$img" ] && echo "$init" | grep -qxF "          image: $img" \
+      && echo "$init" | grep -q "name: hoops-db-$s-migrator" && echo "$init" | grep -q "name: ${u}_MIGRATOR_PASSWORD" \
+      && ! echo "$init" | grep -q '_APP_PASSWORD\|KAFKA_SASL_PASSWORD\|SMTP_PASSWORD' \
+      && echo "$init" | grep -q 'readOnlyRootFilesystem: true' && echo "$init" | grep -q 'allowPrivilegeEscalation: false' \
+      && echo "$init" | grep -q "name: $s-service-env" \
+      && echo "$serving" | grep -q "name: hoops-db-$s-app" \
+      || { bad "$s-service in $(basename "$f"): no init container migrate (same image, migrator Secret, nothing else secret)"; continue; }
+    if [ "$s" = finance ]; then
+      echo "$init" | grep -qx '          args: \[migrate\]' && ! echo "$serving" | grep -q 'args:' \
+        && doc finance-service-env ConfigMap "$f" | grep -qx '  FINANCE_MIGRATE_AT_START: "false"' \
+        || { bad "finance-service in $(basename "$f"): migrate argument or FINANCE_MIGRATE_AT_START"; continue; }
+    else
+      echo "$init" | grep -A1 -- '- name: QUARKUS_INIT_AND_EXIT$' | grep -q 'value: "true"' \
+        && echo "$init" | grep -A1 -- '- name: QUARKUS_FLYWAY_MIGRATE_AT_START$' | grep -q 'value: "true"' \
+        && doc "$s-service-env" ConfigMap "$f" | grep -qx '  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"' \
+        && echo "$init" | grep -q 'name: migrate-tmp, mountPath: /tmp' \
+        && doc "$s-service" Deployment "$f" | grep -q -- '- name: migrate-tmp$' \
+        || { bad "$s-service in $(basename "$f"): QUARKUS_INIT_AND_EXIT, Flyway switch or the init container's own /tmp"; continue; }
+    fi
+    ok "$s-service in $(basename "$f"): init container migrate (same image, ${u}_MIGRATOR_PASSWORD only there), the service container serves as ${s}_app"
+  done
+done
+# core boots its Keycloak admin client before Flyway runs, so its migration needs the client secret; game and athlete not.
+section core-service initContainers | grep -q 'name: hoops-oidc-core-service' \
+  && ! section game-service initContainers | grep -q 'hoops-oidc' && ! section athlete-service initContainers | grep -q 'hoops-oidc' \
+  && ok "core's migration gets core's client secret (its admin client starts before Flyway); game's and athlete's do not" \
+  || bad "client secret in the migrations"
+! grep -q 'initContainers:' "$WORK/service-defaults.yaml" && section demo-service initContainers "$WORK/service-all.yaml" | grep -q 'name: DEMO_MIGRATOR_PASSWORD' \
+  && ! section demo-service containers "$WORK/service-all.yaml" | grep -q DEMO_MIGRATOR_PASSWORD \
+  && ok "service chart: migration off by default, migration.secretEnv only in the init container" || bad "service chart migration switch"
+
+echo "== egress of the services and Keycloak (WP151, TM-02, ADR-0079)"
+# Every rule of the NetworkPolicy's egress as "<app.kubernetes.io/name | cnpg.io/cluster | k8s-app>:<port>", sorted.
+egress_of() { # NetworkPolicy $1 of file $2 (default umbrella-kind)
+  doc "$1" NetworkPolicy "${2:-$R}" | awk '/^  egress:/ {e=1} e && /- to:/ {name=""}
+    e && match($0, /(app\.kubernetes\.io\/name|cnpg\.io\/cluster|k8s-app): [a-z-]+/) {s = substr($0, RSTART, RLENGTH); sub(/^[^:]*: /, "", s); name = s}
+    e && name != "" && match($0, /port: [0-9]+/) {print name ":" substr($0, RSTART + 6, RLENGTH - 6)}' | sort -u | tr '\n' ' '; }
+base="hoops-db:5432 keycloak:8080 kube-dns:53 otel-collector:4317 redpanda:9092"
+sorted() { tr ' ' '\n' | grep . | sort | tr '\n' ' '; }
+for spec in "core-service|athlete-service:8083 game-service:8082 mailhog:1025 pdf-service:8084 $base" \
+    "game-service|core-service:8081 pdf-service:8084 $base" "athlete-service|core-service:8081 $base" \
+    "keycloak|keycloak-db:5432 kube-dns:53 mailhog:1025"; do
+  n=${spec%%|*}; want=$(echo "${spec#*|}" | sorted); got=$(egress_of "$n"); p=$(doc "$n" NetworkPolicy)
+  [ "$got" = "$want" ] && echo "$p" | grep -q 'policyTypes: \[Ingress, Egress\]' \
+    && [ "$(echo "$p" | grep -c -- '- to:')" = "$(echo "$want" | wc -w | tr -d ' ')" ] && ! echo "$p" | grep -q 'ipBlock\|namespaceSelector: {}' \
+    && ok "$n NetworkPolicy egress (kind): $got" || bad "$n NetworkPolicy egress: '$got', want '$want'"
+done
+[ "$(doc keycloak NetworkPolicy | grep -c -- '- from:')" = 1 ] && ! doc keycloak NetworkPolicy | grep -q otel-collector \
+  && ok "keycloak: no collector rule (it exports nothing; the namespace's pods reach :8080 as before)" || bad "keycloak collector rule"
+D="$WORK/umbrella-default.yaml"
+[ "$(egress_of core-service "$D")" = "$(echo "athlete-service:8083 game-service:8082 mailhog:1025 pdf-service:8084 hoops-db:5432 keycloak:8080 kube-dns:53" | sorted)" ] \
+  && [ "$(egress_of athlete-service "$D")" = "$(echo "core-service:8081 hoops-db:5432 keycloak:8080 kube-dns:53" | sorted)" ] \
+  && ok "default render (no broker, no collector): no redpanda or collector rule" || bad "default render egress: core '$(egress_of core-service "$D")'"
+# A real SMTP server, an external collector or database is reached through networkPolicy.egress.extra (deploy runbook).
+helm template hoops "$CHART" -n hoops -f "$CHART/values-kind.yaml" \
+  --set-json 'core.networkPolicy.egress.extra=[{"to":[{"ipBlock":{"cidr":"192.0.2.10/32"}}],"ports":[{"port":587,"protocol":"TCP"}]}]' \
+  --set-json 'keycloak.networkPolicy.egress.extra=[{"to":[{"ipBlock":{"cidr":"192.0.2.10/32"}}],"ports":[{"port":587,"protocol":"TCP"}]}]' \
+  > "$WORK/extra/smtp.yaml"
+extra_ok=1
+for n in core-service keycloak; do
+  doc "$n" NetworkPolicy "$WORK/extra/smtp.yaml" | grep -q 'cidr: 192.0.2.10/32' && doc "$n" NetworkPolicy "$WORK/extra/smtp.yaml" | grep -q 'port: 587' \
+    || { extra_ok=0; bad "$n: networkPolicy.egress.extra not rendered"; }
+done
+[ "$extra_ok" = 1 ] && ok "networkPolicy.egress.extra adds a rule (core and Keycloak: an outside SMTP server)"
+st=$(egress_of demo-service "$WORK/service-defaults.yaml")
+[ "$st" = "$(echo "hoops-db:5432 keycloak:8080 kube-dns:53" | sorted)" ] \
+  && ok "service chart alone: egress DNS, Postgres and Keycloak (the umbrella adds the peers)" || bad "service chart egress: '$st'"
 
 echo "== kind on a busy 2-CPU Podman VM (WP146)"
 # Under a Maven build beside `up.sh --deploy` the VM ran at a load of 30-120 (CPU pressure ~97 %): probes with 1-3 s
