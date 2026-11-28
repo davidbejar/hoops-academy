@@ -23,6 +23,8 @@ fail=0
 # shellcheck source=deploy/lib/common.sh
 . deploy/lib/common.sh
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+# curl for the probes inside the cluster (pdf-service callers, egress of the services; non-root, from docker.io)
+PROBE_IMAGE=docker.io/curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
 # shellcheck source=deploy/kind/load-guard.sh
 . deploy/kind/load-guard.sh
 
@@ -298,7 +300,6 @@ fi
 # caller's label (unlabelled, athlete-service) are refused by the NetworkPolicy: the connection times out.
 if kubectl "${CTX[@]}" get deployment pdf-service >/dev/null 2>&1; then
   echo "== pdf-service (internal only: core and game)"
-  PROBE_IMAGE=docker.io/curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
   c=$(code -X POST "$BASE/internal/pdf/team-roster"); [ "$c" = 403 ] && ok "gateway: /internal/pdf/team-roster -> 403 (no route)" || bad "gateway /internal/pdf -> $c"
   aud=$(service_token core | cut -d. -f2 | tr '_-' '/+' | { base64 -d 2>/dev/null || true; } | jq -r '(.aud // []) | if type == "array" then join(" ") else . end' 2>/dev/null || true)
   probe() { # $1 = pod name, $2 = labels JSON, $3 = script; prints the pod's log
@@ -345,5 +346,55 @@ if kubectl "${CTX[@]}" get deployment pdf-service >/dev/null 2>&1; then
       || bad "NetworkPolicy: a pod labelled $labels: $out"
   done
 fi
+
+# Migrations apart from serving (WP151, TM-01, ADR-0079): each service's init container `migrate` ended with exit 0, no
+# service container names a migrator Secret or password, and no session of the database runs as a *_migrator.
+echo "== migrations (TM-01: the service containers hold no migrator credential)"
+for d in core-service game-service athlete-service finance-service; do
+  kubectl "${CTX[@]}" get deployment "$d" >/dev/null 2>&1 || continue
+  pods=$(kubectl "${CTX[@]}" get pods -l "app.kubernetes.io/name=$d" -o json)
+  verdict=$(jq -r '[.items[] | select(.status.phase == "Running")] as $p
+    | ([$p[].spec.containers[] | (.env // [])[], (.envFrom // [])[]
+        | select(((.name // "") | test("MIGRATOR")) or (tostring | test("migrator")))] | length) as $leaks
+    | ([$p[].status.initContainerStatuses[]? | select(.name == "migrate") | .state.terminated.exitCode] ) as $codes
+    | "\($p | length) \($leaks) \($codes | length) \(($codes | map(select(. != 0)) | length))"' <<<"$pods")
+  read -r running leaks migrated failed <<<"$verdict"
+  [ "$running" -ge 1 ] && [ "$leaks" = 0 ] && [ "$migrated" = "$running" ] && [ "$failed" = 0 ] \
+    && ok "$d: $running pod(s), init container migrate exited 0, the service container names no migrator Secret or password" \
+    || bad "$d: running $running, migrator references in service containers $leaks, migrate ended $migrated (failed $failed)"
+done
+sessions=$(kubectl "${CTX[@]}" exec hoops-db-1 -c postgres -- psql -tA -U postgres -d hoops \
+  -c "select count(*) from pg_stat_activity where usename like '%\_migrator'" 2>/dev/null || echo "?")
+[ "$sessions" = 0 ] && ok "no database session as a *_migrator (the serving pods connect as their app roles)" \
+  || bad "database sessions as a *_migrator: $sessions"
+
+# Egress (WP151, TM-02, ADR-0079): a probe in the network namespace of the real pod (an ephemeral container, curl, the
+# pod's own user) reaches its database (allowed), but neither an address on the internet nor a database that is not on
+# its list. curl exit 28 = the connection timed out (the policy dropped it); anything else = connected (a database
+# answers HTTP with an error).
+echo "== egress (TM-02: core, game, athlete and Keycloak reach only their list)"
+# shellcheck disable=SC2016 # expanded inside the probe
+egress_probe='for t in "$@"; do curl -s -o /dev/null --connect-timeout 5 -m 8 "http://${t#*=}/"; echo "${t%%=*}=$?"; done'
+for spec in core-service:hoops-db-rw:keycloak-db-rw game-service:hoops-db-rw:keycloak-db-rw \
+    athlete-service:hoops-db-rw:keycloak-db-rw keycloak:keycloak-db-rw:hoops-db-rw; do
+  IFS=: read -r d listed unlisted <<<"$spec"
+  pod=$(kubectl "${CTX[@]}" get pods -l "app.kubernetes.io/name=$d" --field-selector=status.phase=Running \
+    -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+  [ -n "$pod" ] || { bad "egress: no running pod of $d"; continue; }
+  probe_name="egress-$$-$RANDOM"
+  kubectl "${CTX[@]}" debug "pod/$pod" --image="$PROBE_IMAGE" --container="$probe_name" --profile=restricted \
+    --attach=false --quiet -- sh -c "$egress_probe" probe "listed=$listed:5432" "unlisted=$unlisted:5432" \
+    "internet=1.1.1.1:80" >/dev/null
+  for _ in $(seq 1 60); do
+    st=$(kubectl "${CTX[@]}" get pod "$pod" \
+      -o jsonpath="{.status.ephemeralContainerStatuses[?(@.name==\"$probe_name\")].state.terminated.reason}" 2>/dev/null || true)
+    [ -n "$st" ] && break; sleep 2
+  done
+  out=$(kubectl "${CTX[@]}" logs "pod/$pod" -c "$probe_name" 2>&1 | tr '\n' ' ' || true)
+  grep -q 'listed=[0-9]' <<<"$out" && ! grep -q 'listed=28 ' <<<" $out" && grep -q 'unlisted=28 ' <<<"$out " \
+    && grep -q 'internet=28 ' <<<"$out " \
+    && ok "$d: reaches $listed:5432, not $unlisted:5432 and not 1.1.1.1:80 (timed out) [$out]" \
+    || bad "$d egress: $out"
+done
 
 [ "$fail" = 0 ] && echo "SMOKE PASSED" || { echo "SMOKE FAILED"; exit 1; }
