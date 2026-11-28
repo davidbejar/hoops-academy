@@ -73,3 +73,13 @@ networkPolicy:
   enabled: true
   # Namespace of the Envoy proxy pods (Envoy Gateway's controller namespace).
   gatewayNamespace: envoy-gateway-system
+  # Egress (WP151, TM-02, ADR-0079; the policy comes from hoops-lib): DNS, then `targets` (name -> {podLabels, port} of a
+  # pod in this namespace): the database and the realm's smtpServer (host mailhog, port 1025: the chart's Mailpit). A real
+  # SMTP server outside the cluster: set the realm's smtpServer and add it to `extra` (NetworkPolicy egress rules as
+  # written, e.g. [{to: [{ipBlock: {cidr: 192.0.2.10/32}}], ports: [{port: 587, protocol: TCP}]}]); smtp: null drops Mailpit.
+  egress:
+    enabled: true
+    targets:
+      database: {podLabels: {cnpg.io/cluster: keycloak-db}, port: 5432}
+      smtp: {podLabels: {app.kubernetes.io/name: mailhog}, port: 1025}
+    extra: []

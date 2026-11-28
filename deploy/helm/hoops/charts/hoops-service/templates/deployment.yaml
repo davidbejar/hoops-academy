@@ -1,1 +1,4 @@
-{{ include "hoops-lib.deployment" (dict "ctx" . "env" (include "hoops-service.env" .) "reloader" true "tmp" true) }}
+{{- /* With migration.enabled the init container migrate runs Flyway as the migrator first (TM-01, ADR-0079). */ -}}
+{{- $migrate := "" }}
+{{- if .Values.migration.enabled }}{{ $migrate = dict "env" (include "hoops-service.migrateEnv" .) }}{{ end }}
+{{ include "hoops-lib.deployment" (dict "ctx" . "env" (include "hoops-service.env" .) "reloader" true "tmp" true "migrate" $migrate) }}

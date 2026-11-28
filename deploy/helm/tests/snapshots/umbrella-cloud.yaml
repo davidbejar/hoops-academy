@@ -117,7 +117,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: athlete-0.9.0
+    helm.sh/chart: athlete-0.10.0
 data:
   QUARKUS_HTTP_PORT: "8083"
   ATHLETE_DB_URL: "jdbc:postgresql://hoops-db-rw:5432/hoops"
@@ -128,6 +128,7 @@ data:
   KAFKA_SASL_USERNAME: "athlete-service"
   KAFKA_SECURITY_PROTOCOL: "SASL_PLAINTEXT"
   OIDC_AUTH_SERVER_URL: "http://keycloak:8080/auth/realms/academy"
+  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"
   QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.hoops.svc.cluster.local:4317"
   QUARKUS_OTEL_RESOURCE_ATTRIBUTES: "service.namespace=hoops-academy,deployment.environment.name=cloud,k8s.namespace.name=hoops"
   QUARKUS_OTEL_SDK_DISABLED: "false"
@@ -145,7 +146,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: core-0.9.0
+    helm.sh/chart: core-0.10.0
 data:
   QUARKUS_HTTP_PORT: "8081"
   ATHLETE_SERVICE_URL: "http://athlete-service:8083"
@@ -160,6 +161,7 @@ data:
   MAIL_FROM: "Hoops Academy <no-reply@hoops.localhost>"
   OIDC_AUTH_SERVER_URL: "http://keycloak:8080/auth/realms/academy"
   PDF_SERVICE_URL: "http://pdf-service:8084"
+  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"
   QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.hoops.svc.cluster.local:4317"
   QUARKUS_OTEL_RESOURCE_ATTRIBUTES: "service.namespace=hoops-academy,deployment.environment.name=cloud,k8s.namespace.name=hoops"
   QUARKUS_OTEL_SDK_DISABLED: "false"
@@ -180,10 +182,11 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "1.0.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: finance-0.2.0
+    helm.sh/chart: finance-0.3.0
 data:
   FINANCE_DB_URL: "postgres://hoops-db-rw:5432/hoops"
   FINANCE_HTTP_PORT: "8085"
+  FINANCE_MIGRATE_AT_START: "false"
   HOOPS_CORS_ORIGINS: "https://203-0-113-10.sslip.io"
   KAFKA_BOOTSTRAP_SERVERS: "redpanda.hoops.svc.cluster.local:9092"
   KAFKA_SASL_USERNAME: "finance-service"
@@ -207,7 +210,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: game-0.9.0
+    helm.sh/chart: game-0.10.0
 data:
   QUARKUS_HTTP_PORT: "8082"
   GAME_DB_URL: "jdbc:postgresql://hoops-db-rw:5432/hoops"
@@ -219,6 +222,7 @@ data:
   KAFKA_SECURITY_PROTOCOL: "SASL_PLAINTEXT"
   OIDC_AUTH_SERVER_URL: "http://keycloak:8080/auth/realms/academy"
   PDF_SERVICE_URL: "http://pdf-service:8084"
+  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"
   QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.hoops.svc.cluster.local:4317"
   QUARKUS_OTEL_RESOURCE_ATTRIBUTES: "service.namespace=hoops-academy,deployment.environment.name=cloud,k8s.namespace.name=hoops"
   QUARKUS_OTEL_SDK_DISABLED: "false"
@@ -236,7 +240,7 @@ metadata:
     app.kubernetes.io/component: identity
     app.kubernetes.io/version: "26.8.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: keycloak-0.6.0
+    helm.sh/chart: keycloak-0.7.0
 data:
   realm-academy.json: |
     {
@@ -666,7 +670,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "1.0.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: pdf-0.2.0
+    helm.sh/chart: pdf-0.3.0
 data:
   OIDC_AUDIENCE: "pdf-service"
   OIDC_AUTH_SERVER_URL: "http://keycloak:8080/auth/realms/academy"
@@ -826,7 +830,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: athlete-0.9.0
+    helm.sh/chart: athlete-0.10.0
   annotations:
     # Stakater Reloader (WP87, ADR-0012): roll the pods when a Secret they read changes (ESO refresh, secrets.sh).
     secret.reloader.stakater.com/auto: "true"
@@ -846,9 +850,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: athlete-0.9.0
+        helm.sh/chart: athlete-0.10.0
       annotations:
-        checksum/env: 189b0a6a90e390811bedc3ea5e4b960f48d6d0dbdea7571031932ccd9913ab05
+        checksum/env: 7bd8e669ea922ef4dc1b9fd4bd981bbc9724d01c66b82cca9912cfe2cb39e280
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8083"
@@ -862,6 +866,37 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: "ghcr.io/davidbejar/hoops-academy/athlete-service:0123456789abcdef0123456789abcdef01234567"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: athlete-service-env
+          env:
+            - name: QUARKUS_INIT_AND_EXIT
+              value: "true"
+            - name: QUARKUS_FLYWAY_MIGRATE_AT_START
+              value: "true"
+            - name: ATHLETE_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hoops-db-athlete-migrator
+                  key: password
+          resources:
+            limits:
+              memory: 448Mi
+            requests:
+              cpu: 50m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: migrate-tmp, mountPath: /tmp}
       containers:
         - name: athlete-service
           image: "ghcr.io/davidbejar/hoops-academy/athlete-service:0123456789abcdef0123456789abcdef01234567"
@@ -878,11 +913,6 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: hoops-db-athlete-app
-                  key: password
-            - name: ATHLETE_MIGRATOR_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: hoops-db-athlete-migrator
                   key: password
             - name: ATHLETE_SERVICE_CLIENT_SECRET
               valueFrom:
@@ -928,6 +958,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        - name: migrate-tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 # Source: hoops/charts/core/templates/deployment.yaml
 apiVersion: apps/v1
@@ -941,7 +974,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: core-0.9.0
+    helm.sh/chart: core-0.10.0
   annotations:
     # Stakater Reloader (WP87, ADR-0012): roll the pods when a Secret they read changes (ESO refresh, secrets.sh).
     secret.reloader.stakater.com/auto: "true"
@@ -961,9 +994,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: core-0.9.0
+        helm.sh/chart: core-0.10.0
       annotations:
-        checksum/env: 69f1fe08de5e2aedc4721a385d71f7429e3106115b42fdb35f8cd8b0a4b2f373
+        checksum/env: 10b6b1b9b9a604bf5b9da205669acead056e7613c51d6cdbd55172465aae6709
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8081"
@@ -977,6 +1010,42 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: "ghcr.io/davidbejar/hoops-academy/core-service:0123456789abcdef0123456789abcdef01234567"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: core-service-env
+          env:
+            - name: QUARKUS_INIT_AND_EXIT
+              value: "true"
+            - name: QUARKUS_FLYWAY_MIGRATE_AT_START
+              value: "true"
+            - name: CORE_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hoops-db-core-migrator
+                  key: password
+            - name: CORE_SERVICE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hoops-oidc-core-service
+                  key: client-secret
+          resources:
+            limits:
+              memory: 448Mi
+            requests:
+              cpu: 50m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: migrate-tmp, mountPath: /tmp}
       containers:
         - name: core-service
           image: "ghcr.io/davidbejar/hoops-academy/core-service:0123456789abcdef0123456789abcdef01234567"
@@ -998,11 +1067,6 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: hoops-db-core-platform
-                  key: password
-            - name: CORE_MIGRATOR_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: hoops-db-core-migrator
                   key: password
             - name: CORE_SERVICE_CLIENT_SECRET
               valueFrom:
@@ -1054,6 +1118,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        - name: migrate-tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 # Source: hoops/charts/finance/templates/deployment.yaml
 apiVersion: apps/v1
@@ -1067,7 +1134,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "1.0.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: finance-0.2.0
+    helm.sh/chart: finance-0.3.0
   annotations:
     # Stakater Reloader (WP87, ADR-0012): roll the pods when a Secret they read changes (ESO refresh, secrets.sh).
     secret.reloader.stakater.com/auto: "true"
@@ -1087,9 +1154,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "1.0.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: finance-0.2.0
+        helm.sh/chart: finance-0.3.0
       annotations:
-        checksum/env: 81e0f8dd7c72acfa33b9995d886477ceb12ae249a89d45c41b9d80743f9d42f1
+        checksum/env: 4fed9f2da0688a486bd64686299be85a48bb4edea762417fb05233eab3040f5f
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8085"
@@ -1102,6 +1169,29 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: "ghcr.io/davidbejar/hoops-academy/finance-service:0123456789abcdef0123456789abcdef01234567"
+          imagePullPolicy: IfNotPresent
+          args: [migrate]
+          envFrom:
+            - configMapRef:
+                name: finance-service-env
+          env:
+            - name: FINANCE_MIGRATOR_PASSWORD
+              valueFrom: {secretKeyRef: {name: hoops-db-finance-migrator, key: password}}
+          resources:
+            limits:
+              memory: 192Mi
+            requests:
+              cpu: 20m
+              memory: 48Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
       containers:
         - name: finance-service
           image: "ghcr.io/davidbejar/hoops-academy/finance-service:0123456789abcdef0123456789abcdef01234567"
@@ -1113,12 +1203,11 @@ spec:
           envFrom:
             - configMapRef:
                 name: finance-service-env
-          # Secrets created before the install (ADR-0012): the database roles' and, with events, the broker user's.
+          # Secrets created before the install (ADR-0012): the app role's and, with events, the broker user's. The schema owner's
+          # password reaches only the init container migrate (TM-01, ADR-0079).
           env:
             - name: FINANCE_APP_PASSWORD
               valueFrom: {secretKeyRef: {name: hoops-db-finance-app, key: password}}
-            - name: FINANCE_MIGRATOR_PASSWORD
-              valueFrom: {secretKeyRef: {name: hoops-db-finance-migrator, key: password}}
             - name: KAFKA_SASL_PASSWORD
               valueFrom: {secretKeyRef: {name: hoops-redpanda-finance-service, key: password}}
           startupProbe:
@@ -1161,7 +1250,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: game-0.9.0
+    helm.sh/chart: game-0.10.0
   annotations:
     # Stakater Reloader (WP87, ADR-0012): roll the pods when a Secret they read changes (ESO refresh, secrets.sh).
     secret.reloader.stakater.com/auto: "true"
@@ -1181,9 +1270,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: game-0.9.0
+        helm.sh/chart: game-0.10.0
       annotations:
-        checksum/env: 14f5c97426c1bc191ce39d13df6ce3f86c963be0eb7e0899c9edc6230200fd7a
+        checksum/env: 5d5faa035ff84f6a10ed7923929c0ed1bc49fc9b18574aa7aee7a3ddf76e586b
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8082"
@@ -1197,6 +1286,37 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: "ghcr.io/davidbejar/hoops-academy/game-service:0123456789abcdef0123456789abcdef01234567"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: game-service-env
+          env:
+            - name: QUARKUS_INIT_AND_EXIT
+              value: "true"
+            - name: QUARKUS_FLYWAY_MIGRATE_AT_START
+              value: "true"
+            - name: GAME_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hoops-db-game-migrator
+                  key: password
+          resources:
+            limits:
+              memory: 448Mi
+            requests:
+              cpu: 50m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: migrate-tmp, mountPath: /tmp}
       containers:
         - name: game-service
           image: "ghcr.io/davidbejar/hoops-academy/game-service:0123456789abcdef0123456789abcdef01234567"
@@ -1213,11 +1333,6 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: hoops-db-game-app
-                  key: password
-            - name: GAME_MIGRATOR_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: hoops-db-game-migrator
                   key: password
             - name: GAME_SERVICE_CLIENT_SECRET
               valueFrom:
@@ -1263,6 +1378,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        - name: migrate-tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 # Source: hoops/charts/keycloak/templates/keycloak.yaml
 apiVersion: apps/v1
@@ -1276,7 +1394,7 @@ metadata:
     app.kubernetes.io/component: identity
     app.kubernetes.io/version: "26.8.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: keycloak-0.6.0
+    helm.sh/chart: keycloak-0.7.0
   annotations:
     # Stakater Reloader (WP87, ADR-0012): roll the pods when a Secret they read changes (ESO refresh, secrets.sh).
     secret.reloader.stakater.com/auto: "true"
@@ -1297,11 +1415,11 @@ spec:
         app.kubernetes.io/component: identity
         app.kubernetes.io/version: "26.8.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: keycloak-0.6.0
+        helm.sh/chart: keycloak-0.7.0
       annotations:
-        checksum/realm: 9cc23a40ca8d59028e6f431ae9636c3a04f0efd1c3535036768590c735d4f06f
-        checksum/theme: 234dbb1152427dd6841b0afcf2214e385023c0b143c0acdee14a3f56236bf97b
-        checksum/blocklist: 378b87a315d049e319c435567e532dc036cc495d87ebc51adbd3d3b14403cd81
+        checksum/realm: bfc9180dd4484c3b866a4ebe1c1d2b6b01801cef24b4b92844e4c74614442ce2
+        checksum/theme: d5ee7cd096d44a020e2627d6b12c68206bd06c61dddefb8eaf1501b07c2fe1bd
+        checksum/blocklist: 6278d02f8c3e90cfe61bd20f46064628903cdd8b068c2b6dc72550f4caaa9966
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -1424,7 +1542,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "1.0.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: pdf-0.2.0
+    helm.sh/chart: pdf-0.3.0
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -1441,9 +1559,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "1.0.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: pdf-0.2.0
+        helm.sh/chart: pdf-0.3.0
       annotations:
-        checksum/env: b5eb29541308245104fb9b898f27933ea58327bdc4e17a385471cc0e73ee40a2
+        checksum/env: 89eab0f66d0630456970419eda7a7f0ac578d633d0d4de238eddd25d9c3939a9
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8084"
@@ -2033,7 +2151,7 @@ metadata:
     app.kubernetes.io/component: identity
     app.kubernetes.io/version: "26.8.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: keycloak-0.6.0
+    helm.sh/chart: keycloak-0.7.0
 spec:
   parentRefs:
     - name: hoops
@@ -2069,7 +2187,7 @@ metadata:
     app.kubernetes.io/component: identity
     app.kubernetes.io/version: "26.8.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: keycloak-0.6.0
+    helm.sh/chart: keycloak-0.7.0
 spec:
   parentRefs:
     - name: hoops

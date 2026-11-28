@@ -1,5 +1,203 @@
 # umbrella-default: the documents that differ from umbrella-kind (deploy/helm/tests/run.sh, DEP-03)
 ---
+# Source: hoops/charts/athlete/templates/networkpolicy.yaml
+# Only the Envoy Gateway proxies and pods of this namespace may reach the service (the collector's scrape among them).
+# Egress (TM-02, ADR-0079): DNS, networkPolicy.egress.targets (Postgres, Keycloak and the peers the umbrella names), the
+# broker's Kafka port with events, the collector's OTLP gRPC port with the umbrella's collector, egress.extra; nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: athlete-service
+  labels:
+    app.kubernetes.io/name: athlete-service
+    app.kubernetes.io/instance: hoops
+    app.kubernetes.io/part-of: hoops-academy
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: athlete-0.10.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: athlete-service
+      app.kubernetes.io/instance: hoops
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+        - podSelector: {}
+      ports:
+        - {port: http, protocol: TCP}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: core-service
+      ports:
+        - {port: 8081, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: hoops-db
+      ports:
+        - {port: 5432, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {port: 8080, protocol: TCP}
+---
+# Source: hoops/charts/core/templates/networkpolicy.yaml
+# Only the Envoy Gateway proxies and pods of this namespace may reach the service (the collector's scrape among them).
+# Egress (TM-02, ADR-0079): DNS, networkPolicy.egress.targets (Postgres, Keycloak and the peers the umbrella names), the
+# broker's Kafka port with events, the collector's OTLP gRPC port with the umbrella's collector, egress.extra; nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: core-service
+  labels:
+    app.kubernetes.io/name: core-service
+    app.kubernetes.io/instance: hoops
+    app.kubernetes.io/part-of: hoops-academy
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: core-0.10.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: core-service
+      app.kubernetes.io/instance: hoops
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+        - podSelector: {}
+      ports:
+        - {port: http, protocol: TCP}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: athlete-service
+      ports:
+        - {port: 8083, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: hoops-db
+      ports:
+        - {port: 5432, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: game-service
+      ports:
+        - {port: 8082, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {port: 8080, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pdf-service
+      ports:
+        - {port: 8084, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mailhog
+      ports:
+        - {port: 1025, protocol: TCP}
+---
+# Source: hoops/charts/game/templates/networkpolicy.yaml
+# Only the Envoy Gateway proxies and pods of this namespace may reach the service (the collector's scrape among them).
+# Egress (TM-02, ADR-0079): DNS, networkPolicy.egress.targets (Postgres, Keycloak and the peers the umbrella names), the
+# broker's Kafka port with events, the collector's OTLP gRPC port with the umbrella's collector, egress.extra; nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: game-service
+  labels:
+    app.kubernetes.io/name: game-service
+    app.kubernetes.io/instance: hoops
+    app.kubernetes.io/part-of: hoops-academy
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: game-0.10.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: game-service
+      app.kubernetes.io/instance: hoops
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+        - podSelector: {}
+      ports:
+        - {port: http, protocol: TCP}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: core-service
+      ports:
+        - {port: 8081, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: hoops-db
+      ports:
+        - {port: 5432, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {port: 8080, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pdf-service
+      ports:
+        - {port: 8084, protocol: TCP}
+---
 # Source: hoops/charts/athlete/templates/configmap.yaml
 apiVersion: v1
 kind: ConfigMap
@@ -12,7 +210,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: athlete-0.9.0
+    helm.sh/chart: athlete-0.10.0
 data:
   QUARKUS_HTTP_PORT: "8083"
   ATHLETE_DB_URL: "jdbc:postgresql://hoops-db-rw:5432/hoops"
@@ -21,6 +219,7 @@ data:
   HOOPS_CORE_URL: "http://core-service:8081"
   HOOPS_CORS_ORIGINS: "http://localhost:8090"
   OIDC_AUTH_SERVER_URL: "http://keycloak:8080/auth/realms/academy"
+  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"
   QUARKUS_OTEL_SDK_DISABLED: "true"
 ---
 # Source: hoops/charts/core/templates/configmap.yaml
@@ -35,7 +234,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: core-0.9.0
+    helm.sh/chart: core-0.10.0
 data:
   QUARKUS_HTTP_PORT: "8081"
   ATHLETE_SERVICE_URL: "http://athlete-service:8083"
@@ -49,6 +248,7 @@ data:
   MAIL_FROM: "Hoops Academy <no-reply@hoops.localhost>"
   OIDC_AUTH_SERVER_URL: "http://keycloak:8080/auth/realms/academy"
   PDF_SERVICE_URL: "http://pdf-service:8084"
+  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"
   QUARKUS_OTEL_SDK_DISABLED: "true"
   SMTP_HOST: "mailhog"
   SMTP_PORT: "1025"
@@ -66,7 +266,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: game-0.9.0
+    helm.sh/chart: game-0.10.0
 data:
   QUARKUS_HTTP_PORT: "8082"
   GAME_DB_URL: "jdbc:postgresql://hoops-db-rw:5432/hoops"
@@ -76,6 +276,7 @@ data:
   HOOPS_CORS_ORIGINS: "http://localhost:8090"
   OIDC_AUTH_SERVER_URL: "http://keycloak:8080/auth/realms/academy"
   PDF_SERVICE_URL: "http://pdf-service:8084"
+  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"
   QUARKUS_OTEL_SDK_DISABLED: "true"
 ---
 # Source: hoops/charts/athlete/templates/deployment.yaml
@@ -90,7 +291,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: athlete-0.9.0
+    helm.sh/chart: athlete-0.10.0
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -107,9 +308,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: athlete-0.9.0
+        helm.sh/chart: athlete-0.10.0
       annotations:
-        checksum/env: 2490cac1c68992db646d375b42e31a8dea429bb49c5bbaf4af56d872139677e0
+        checksum/env: ebfadfb1cbccdaeed33fd11b6cb0d82b9f7b2e03fd344b449a09d612a9e57f65
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8083"
@@ -123,6 +324,37 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: "localhost/hoops/athlete-service:dev"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: athlete-service-env
+          env:
+            - name: QUARKUS_INIT_AND_EXIT
+              value: "true"
+            - name: QUARKUS_FLYWAY_MIGRATE_AT_START
+              value: "true"
+            - name: ATHLETE_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hoops-db-athlete-migrator
+                  key: password
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: migrate-tmp, mountPath: /tmp}
       containers:
         - name: athlete-service
           image: "localhost/hoops/athlete-service:dev"
@@ -139,11 +371,6 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: hoops-db-athlete-app
-                  key: password
-            - name: ATHLETE_MIGRATOR_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: hoops-db-athlete-migrator
                   key: password
             - name: ATHLETE_SERVICE_CLIENT_SECRET
               valueFrom:
@@ -184,6 +411,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        - name: migrate-tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 # Source: hoops/charts/core/templates/deployment.yaml
 apiVersion: apps/v1
@@ -197,7 +427,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: core-0.9.0
+    helm.sh/chart: core-0.10.0
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -214,9 +444,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: core-0.9.0
+        helm.sh/chart: core-0.10.0
       annotations:
-        checksum/env: d1a4655158627d16cd08243d9db2411ac8f71d71b2cc8f02b83ab5082d818cb5
+        checksum/env: 0d05b1b6261072b058b843a633afee89f833b68970b9425d7c49738985f8246a
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8081"
@@ -230,6 +460,42 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: "localhost/hoops/core-service:dev"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: core-service-env
+          env:
+            - name: QUARKUS_INIT_AND_EXIT
+              value: "true"
+            - name: QUARKUS_FLYWAY_MIGRATE_AT_START
+              value: "true"
+            - name: CORE_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hoops-db-core-migrator
+                  key: password
+            - name: CORE_SERVICE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hoops-oidc-core-service
+                  key: client-secret
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: migrate-tmp, mountPath: /tmp}
       containers:
         - name: core-service
           image: "localhost/hoops/core-service:dev"
@@ -251,11 +517,6 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: hoops-db-core-platform
-                  key: password
-            - name: CORE_MIGRATOR_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: hoops-db-core-migrator
                   key: password
             - name: CORE_SERVICE_CLIENT_SECRET
               valueFrom:
@@ -302,6 +563,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        - name: migrate-tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 # Source: hoops/charts/game/templates/deployment.yaml
 apiVersion: apps/v1
@@ -315,7 +579,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: game-0.9.0
+    helm.sh/chart: game-0.10.0
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -332,9 +596,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: game-0.9.0
+        helm.sh/chart: game-0.10.0
       annotations:
-        checksum/env: 61d0992eacf71013bd6d2803373f26d736166ce8948702e27d606396e63cc1db
+        checksum/env: 195628f903288fbfb9c4d632c63a3ccd69a0d2673f040023f350fb76cd0e99df
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8082"
@@ -348,6 +612,37 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: "localhost/hoops/game-service:dev"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: game-service-env
+          env:
+            - name: QUARKUS_INIT_AND_EXIT
+              value: "true"
+            - name: QUARKUS_FLYWAY_MIGRATE_AT_START
+              value: "true"
+            - name: GAME_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hoops-db-game-migrator
+                  key: password
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: migrate-tmp, mountPath: /tmp}
       containers:
         - name: game-service
           image: "localhost/hoops/game-service:dev"
@@ -364,11 +659,6 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: hoops-db-game-app
-                  key: password
-            - name: GAME_MIGRATOR_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: hoops-db-game-migrator
                   key: password
             - name: GAME_SERVICE_CLIENT_SECRET
               valueFrom:
@@ -409,6 +699,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        - name: migrate-tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 # Source: hoops/charts/keycloak/templates/keycloak.yaml
 apiVersion: apps/v1
@@ -422,7 +715,7 @@ metadata:
     app.kubernetes.io/component: identity
     app.kubernetes.io/version: "26.8.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: keycloak-0.6.0
+    helm.sh/chart: keycloak-0.7.0
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -440,11 +733,11 @@ spec:
         app.kubernetes.io/component: identity
         app.kubernetes.io/version: "26.8.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: keycloak-0.6.0
+        helm.sh/chart: keycloak-0.7.0
       annotations:
-        checksum/realm: d6dbd2cf2fd5c13ea964e21b46e4ccfa096c3f759901d15cb78d719df4a8a5a3
-        checksum/theme: 234dbb1152427dd6841b0afcf2214e385023c0b143c0acdee14a3f56236bf97b
-        checksum/blocklist: 378b87a315d049e319c435567e532dc036cc495d87ebc51adbd3d3b14403cd81
+        checksum/realm: 871e81d619455d2376a9fe7e8560140c2f5cb915b2b19f6c5de1a96d22612438
+        checksum/theme: d5ee7cd096d44a020e2627d6b12c68206bd06c61dddefb8eaf1501b07c2fe1bd
+        checksum/blocklist: 6278d02f8c3e90cfe61bd20f46064628903cdd8b068c2b6dc72550f4caaa9966
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false

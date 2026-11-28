@@ -2,7 +2,7 @@
 Environment of the pod (ADR-0055). Kafka client (WP71 pattern) with global.events.enabled, else the consumer off.
 OpenTelemetry (ADR-0046) from global.observability: OTLP HTTP/protobuf (4318) to the umbrella's collector or
 global.observability.otlpEndpoint with the gRPC port swapped for 4318; resource attributes without a tenant. env
-overrides everything.
+overrides everything but FINANCE_MIGRATE_AT_START.
 */}}
 {{- $env := dict "FINANCE_HTTP_PORT" (toString .Values.port) "FINANCE_DB_URL" .Values.database.url "OIDC_AUTH_SERVER_URL" .Values.oidc.authServerUrl "OIDC_AUDIENCE" .Values.oidc.audience "HOOPS_CORS_ORIGINS" (tpl .Values.corsOrigins .) }}
 {{- with .Values.oidc.issuer }}{{ $_ := set $env "OIDC_ISSUER" . }}{{ end }}
@@ -15,6 +15,8 @@ overrides everything.
 {{- range $k, $v := .Values.env }}
 {{- $_ := set $env $k (tpl (toString $v) $) }}
 {{- end }}
+{{- /* The init container migrates (TM-01, ADR-0079); the service never does, whatever env says. */}}
+{{- $_ := set $env "FINANCE_MIGRATE_AT_START" "false" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -56,3 +56,11 @@ filters:
         - {name: Cross-Origin-Opener-Policy, value: same-origin}
         - {name: Cross-Origin-Resource-Policy, value: same-origin}
 {{- end -}}
+
+{{/* NetworkPolicy ingress: the Envoy proxies (Envoy Gateway's namespace) and every pod of this namespace. */}}
+{{- define "keycloak.ingressFrom" -}}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ .Values.networkPolicy.gatewayNamespace }}
+- podSelector: {}
+{{- end -}}

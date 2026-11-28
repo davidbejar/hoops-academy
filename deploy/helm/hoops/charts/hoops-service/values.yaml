@@ -19,6 +19,15 @@ secretEnv: []
 # Optional: an existing Secret whose keys all become env vars (envFrom).
 existingSecret: ""
 
+# Schema migrations apart from serving (WP151, TM-01, ADR-0079). enabled: an init container `migrate` runs the same image
+# with QUARKUS_INIT_AND_EXIT (Flyway as the schema owner, then exit) before the service container starts, and only it gets
+# migration.secretEnv (the migrator's password; whatever else the service needs to boot that far); the service container
+# gets QUARKUS_FLYWAY_MIGRATE_AT_START=false and secretEnv only. Off: no init container (a service without migrations,
+# or one that migrates at start with its migrator password in secretEnv).
+migration:
+  enabled: false
+  secretEnv: []
+
 # Event broker client (WP71, ADR-0036), switched by global.events.enabled (the umbrella's mirror of events.enabled). On:
 # KAFKA_BOOTSTRAP_SERVERS=redpanda.<namespace>.svc.cluster.local:9092, KAFKA_SECURITY_PROTOCOL=SASL_PLAINTEXT,
 # KAFKA_SASL_USERNAME=<fullname> and KAFKA_SASL_PASSWORD from Secret hoops-redpanda-<fullname> (key password); env and
@@ -73,6 +82,19 @@ networkPolicy:
   enabled: true
   # Namespace of the Envoy proxy pods (Envoy Gateway's controller namespace; not the Gateway's namespace).
   gatewayNamespace: envoy-gateway-system
+  # Egress (WP151, TM-02, ADR-0079): DNS, then `targets` (name -> {podLabels, port} of a pod in this namespace; the
+  # umbrella adds each service's peers, a null entry removes one), the broker's Kafka port with global.events.enabled and
+  # the collector's OTLP gRPC port with the umbrella's collector; nothing else. Outside the namespace (a real SMTP server,
+  # a platform collector, a managed database): `extra`, NetworkPolicy egress rules as written, e.g.
+  #   [{to: [{ipBlock: {cidr: 192.0.2.10/32}}], ports: [{port: 587, protocol: TCP}]}]
+  egress:
+    enabled: true
+    targets:
+      database: {podLabels: {cnpg.io/cluster: hoops-db}, port: 5432}
+      keycloak: {podLabels: {app.kubernetes.io/name: keycloak}, port: 8080}
+    broker: {podLabels: {app.kubernetes.io/name: redpanda}, port: 9092}
+    collector: {podLabels: {app.kubernetes.io/name: otel-collector}, port: 4317}
+    extra: []
 
 pdb:
   enabled: false

@@ -2,30 +2,30 @@ apiVersion: v2
 name: hoops
 description: Hoops Academy umbrella chart - core/game/athlete services, pdf-service, finance-service, web, Keycloak, CloudNativePG databases.
 type: application
-version: 0.15.0
+version: 0.16.0
 appVersion: "0.1.0"
 # Subcharts are vendored (unpacked) under charts/; `hoops-service` is instantiated three times via aliases.
 dependencies:
   # Library chart (ADR-0068): the helpers and templates hoops-service, pdf-service and finance-service share.
   - name: hoops-lib
-    version: 0.1.0
+    version: 0.2.0
   - name: databases
     version: 0.1.0
     condition: databases.enabled
   - name: keycloak
-    version: 0.6.0
+    version: 0.7.0
     condition: keycloak.enabled
   - name: hoops-service
     alias: core
-    version: 0.9.0
+    version: 0.10.0
     condition: core.enabled
   - name: hoops-service
     alias: game
-    version: 0.9.0
+    version: 0.10.0
     condition: game.enabled
   - name: hoops-service
     alias: athlete
-    version: 0.9.0
+    version: 0.10.0
     condition: athlete.enabled
   - name: web
     version: 0.2.0
@@ -33,10 +33,10 @@ dependencies:
   # Rust (ADR-0052), internal only (decision 89): no route, a NetworkPolicy that admits core and game. Off by default.
   - name: pdf-service
     alias: pdf
-    version: 0.2.0
+    version: 0.3.0
     condition: pdf.enabled
   # Go (ADR-0055): /api/finance behind the gateway, its own schema and roles, the roster consumer. Off by default.
   - name: finance-service
     alias: finance
-    version: 0.2.0
+    version: 0.3.0
     condition: finance.enabled

@@ -264,7 +264,7 @@ doc keycloak-theme ConfigMap | grep -q '^  hoops-theme.js: |' && doc keycloak-th
   && doc keycloak Deployment | grep -q 'key: hoops-theme.js, path: resources/js/hoops-theme.js' \
   && ok "login theme script mounted at resources/js/hoops-theme.js" || bad "login theme script not mounted"
 doc mailhog Service | grep -q 'port: 1025' && ok "kind: SMTP sink Service mailhog:1025 (realm smtpServer)" || bad "mailhog in kind"
-! grep -q 'name: mailhog' "$WORK/umbrella-default.yaml" && ok "SMTP sink disabled outside kind" || bad "mailpit enabled by default"
+! grep -q '^  name: mailhog' "$WORK/umbrella-default.yaml" && ok "SMTP sink disabled outside kind" || bad "mailpit enabled by default"
 # WP100: core's decision e-mails (WP90) go to the same SMTP host as Keycloak's; the login link uses the public URL; the
 # password of a real server comes from the optional Secret hoops-smtp (absent on kind: the pod starts without it).
 c=$(doc core-service-env ConfigMap)
@@ -835,7 +835,7 @@ for s in core game; do
 done
 ! doc athlete-service-env ConfigMap | grep -q PDF_SERVICE_URL \
   && ok "core and game get PDF_SERVICE_URL=http://pdf-service:8084 (default and kind), athlete not" || bad "athlete has PDF_SERVICE_URL"
-! grep -q 'name: pdf-service' "$D" && ok "default: pdf-service off (pdf.enabled false), nothing rendered" || bad "default renders pdf-service"
+! grep -q '^  name: pdf-service' "$D" && ok "default: pdf-service off (pdf.enabled false), nothing rendered" || bad "default renders pdf-service"
 pa=$(doc pdf-service-env ConfigMap "$WORK/extra/agent.yaml")
 echo "$pa" | grep -qx '  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-agent.monitoring:4318"' \
   && [ "$(doc pdf-service NetworkPolicy "$WORK/extra/agent.yaml" | grep -c -- '- to:')" = 2 ] \
@@ -872,7 +872,7 @@ echo "$fn" | grep -q 'policyTypes: \[Ingress, Egress\]' && [ "$(echo "$fn" | gre
   || bad "finance-service NetworkPolicy"
 doc hoops-db Cluster | grep -q 'name: finance_app' && doc hoops-db Cluster | grep -q 'name: finance_migrator' \
   && ok "CNPG manages finance_migrator and finance_app" || bad "finance roles in hoops-db"
-! grep -q 'name: finance-service' "$D" && ok "default: finance-service off (finance.enabled false), nothing rendered" || bad "default renders finance-service"
+! grep -q '^  name: finance-service' "$D" && ok "default: finance-service off (finance.enabled false), nothing rendered" || bad "default renders finance-service"
 fo=$(doc finance-service-env ConfigMap "$WORK/umbrella-default.yaml" 2>/dev/null || true)
 [ -z "$fo" ] || bad "finance-service rendered without finance.enabled"
 noev=$(helm template hoops "$CHART" -n hoops --set finance.enabled=true 2>&1)
@@ -1025,7 +1025,7 @@ for n in core-service keycloak; do
     || { extra_ok=0; bad "$n: networkPolicy.egress.extra not rendered"; }
 done
 [ "$extra_ok" = 1 ] && ok "networkPolicy.egress.extra adds a rule (core and Keycloak: an outside SMTP server)"
-st=$(egress_of demo-service "$WORK/service-defaults.yaml")
+st=$(egress_of hoops-service "$WORK/service-defaults.yaml")
 [ "$st" = "$(echo "hoops-db:5432 keycloak:8080 kube-dns:53" | sorted)" ] \
   && ok "service chart alone: egress DNS, Postgres and Keycloak (the umbrella adds the peers)" || bad "service chart egress: '$st'"
 

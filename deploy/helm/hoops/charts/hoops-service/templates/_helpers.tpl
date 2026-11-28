@@ -13,15 +13,42 @@
 {{- end }}
 {{- with $secretEnv }}
 env:
-  {{- range . }}
-  - name: {{ .name }}
-    valueFrom:
-      secretKeyRef:
-        name: {{ .secretName }}
-        key: {{ .key }}
-        {{- if .optional }}
-        optional: true
-        {{- end }}
-  {{- end }}
+  {{- include "hoops-service.secretEnvItems" . | trim | nindent 2 }}
 {{- end }}
+{{- end -}}
+
+{{/* The migration's environment (TM-01, ADR-0079): Quarkus starts, runs Flyway as the migrator (migration.secretEnv) and
+exits (QUARKUS_INIT_AND_EXIT) before the HTTP server, the broker client or a scheduler starts. */}}
+{{- define "hoops-service.migrateEnv" -}}
+env:
+  - name: QUARKUS_INIT_AND_EXIT
+    value: "true"
+  - name: QUARKUS_FLYWAY_MIGRATE_AT_START
+    value: "true"
+  {{- with .Values.migration.secretEnv }}
+  {{- include "hoops-service.secretEnvItems" . | trim | nindent 2 }}
+  {{- end }}
+{{- end -}}
+
+{{/* [{name, secretName, key, optional}] as env items. */}}
+{{- define "hoops-service.secretEnvItems" -}}
+{{- range . }}
+- name: {{ .name }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ .secretName }}
+      key: {{ .key }}
+      {{- if .optional }}
+      optional: true
+      {{- end }}
+{{- end }}
+{{- end -}}
+
+
+{{/* Ingress: the Envoy proxies (Envoy Gateway's namespace) and every pod of this namespace. */}}
+{{- define "hoops-service.ingressFrom" -}}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ .Values.networkPolicy.gatewayNamespace }}
+- podSelector: {}
 {{- end -}}

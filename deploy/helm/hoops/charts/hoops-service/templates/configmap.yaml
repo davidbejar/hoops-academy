@@ -43,6 +43,10 @@ env may override these (e.g. a per-service ratio).
 {{- range $k, $v := .Values.env }}
 {{- $_ := set $env $k (tpl (toString $v) $) }}
 {{- end }}
+{{- /* With migration.enabled the init container migrates (TM-01, ADR-0079); the service never does, whatever env says. */}}
+{{- if .Values.migration.enabled }}
+{{- $_ := set $env "QUARKUS_FLYWAY_MIGRATE_AT_START" "false" }}
+{{- end }}
 data:
   QUARKUS_HTTP_PORT: {{ .Values.port | quote }}
   {{- range $k, $v := $env }}
