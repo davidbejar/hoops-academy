@@ -77,9 +77,10 @@ class ZapGateTest(unittest.TestCase):
 
 
 class CoreAcceptancesTest(unittest.TestCase):
-    """The real .zap/api-core.conf against the instances of the failing e2e runs 46188389322 (attempt 1) and
-    46191161436: the boolean-SQLi differential on core's two rate-limited audit exports (nginx's 429 against the
-    service's 400) is accepted on those paths only; the same rule elsewhere, and any other rule there, still blocks."""
+    """The real .zap/api-core.conf against the platform export's instance of e2e run 46191161436 and the academy
+    export's of a local reproduction (stub upstream behind the compose nginx): the boolean-SQLi differential on core's
+    two rate-limited audit exports (nginx's 429 against the service's 400) is accepted on those paths only; the same
+    rule elsewhere, and any other rule there (10038 of run 46188389322, attempt 1), still blocks."""
 
     CONF = pathlib.Path(__file__).resolve().parents[2] / ".zap" / "api-core.conf"
     EXPORTS = [
