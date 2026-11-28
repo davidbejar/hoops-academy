@@ -57,4 +57,107 @@ Decisions 122 and 125 (FOLLOW-UPS). ADR-0080 is reserved for you.
   handover.
 
 ## Handover
-<!-- Appended by the agent when done: Built, Verified, Decisions/ADRs, Open points (work-package skill). -->
+- **Built** (red tests in 01b11bc5, before every change):
+  - **AG-01, CI part** (08fc6a5d): job `keycloak-it` of `ci.yml` (every pull request, every push to `main`):
+    `./mvnw -B -ntp test -Pkeycloak-it` over the whole reactor (at `test`: the static gates stay `backend`'s), then
+    `.github/scripts/keycloak_tests_ran.py` fails unless every class whose source carries `@Tag("keycloak")` (class or
+    method, not in a comment) has a surefire report with a test that ran. Writing it found that two classes,
+    `RealmBrowserSecurityTest` and `RealmTokenPolicyTest`, only name the tag in their Javadoc: the real count is 11
+    classes, as the threat model says. `scripts/hooks/isolation-check.sh`'s note no longer says CI skips the test.
+  - **AG-02, AG-08, TM-03** (06420d62): `images.yml` keeps its push trigger and path filter (plus the gate script) and
+    gets a first job `wait-for-ci` (`contents: read`, `actions: read`): on `main` it runs
+    `.github/scripts/wait_for_ci.py --sha "$GITHUB_SHA" ci.yml codeql.yml semgrep.yml`, which polls the push runs on
+    `main` of the three workflows for that commit every 30 s and passes only when the newest run of each concluded
+    `success` (red, cancelled, skipped: fail at once; no run after 10 min: fail; 90 min: timeout; API errors retried,
+    never pass). It decides the push once (`main` and `IMAGE_REGISTRY` set); every image job `needs` it and passes
+    `push: ${{ needs.wait-for-ci.result == 'success' && needs.wait-for-ci.outputs.push == 'true' }}`. A dispatch from
+    another branch builds and scans without waiting and never pushes. Not `workflow_run` (ADR-0080: `github.sha` would
+    be the branch head, so tag, certificate and provenance could name the wrong commit). `e2e` is not waited for.
+  - **TM-08** (06420d62): `image-publish` exposes the pushed `name` and `digest` (step id `push`), then signs
+    `"$IMAGE_NAME@$DIGEST"` with `cosign sign --yes`, keyless, from
+    `ghcr.io/sigstore/cosign/cosign:v3.1.4@sha256:0f06…`
+    (multi-arch index amd64/arm64 checked with skopeo; new `bump_pins.py` entry `cosign`, added at the end of `PINS`
+    only), as a container like ORAS (`--user 0`, the auth file as a Docker config directory, only the two
+    `ACTIONS_ID_TOKEN_REQUEST_*` variables passed in), and writes a SLSA build provenance attestation with
+    `actions/attest@1e69f48a…` (v4.2.2; `attest-build-provenance` is a wrapper of it since v4) into the repository's
+    attestation store (not pushed to the registry). The four image jobs gain `id-token: write` and
+    `attestations: write`; a test fails if any other job holds them (only Pages' deploy has `id-token`).
+  - **AG-04** (cff1d2ef): `.github/workflows/guarded-paths.yml`, job `guarded-paths`, on `pull_request` `[opened,
+    synchronize, reopened, labeled, unlabeled]`, no path filter, `contents: read` + `pull-requests: read`. It lists the
+    files through `gh api --paginate repos/…/pulls/N/files` (renames by their old name too; fewer than the event's
+    `changed_files` fails closed) and `.github/scripts/guarded_paths.py` fails on `.claude/**`, `scripts/hooks/**`,
+    `.github/**`, `.gitleaks.toml`, `.pre-commit-config.yaml`, `.mcp.json` or any `CLAUDE.md` (nested `.claude/` too),
+    except on the run of a `labeled` event for **`guardrails-approved`** whose sender is the repository owner. Any
+    later run (push, rebase, other label change) is red until the owner removes and adds the label. Event values reach
+    the shell through `env:` only (a test checks every workflow for `${{ github.event.` inside a `run:`).
+  - **Docs** (6c77b9ef): ADR-0080 and its index line (appended); status entries for AG-01, AG-02, AG-04, AG-08
+    (`agentic-threat-model.md`) and the TM-03, TM-08 rows (`threat-model.md`); three rows in `sast-dast.md`'s table;
+    `release.md` section 3 "Signature and provenance" with the verify commands.
+- **Verified** (2026-11-29, in this worktree):
+  - `python3 -I -m unittest discover -s scripts/tests`: 246 tests OK (1 skipped, the online multi-arch check); new:
+    `test_ci_gates.py` (23), `test_guarded_paths.py` (15), `test_wait_for_ci.py` (12), `test_keycloak_tests_ran.py` (7);
+    all red before their change (red commit: `test_ci_gates.py` 25 failures and 6 errors counting subtests, the other
+    three could not import their script).
+  - `actionlint` 1.7.12: clean (it shellchecks the `run:` blocks); the four `*.test.sh` of the `scripts` job: exit 0.
+  - `./mvnw -B -ntp test -Pkeycloak-it` (whole reactor, Podman): BUILD SUCCESS in 22:38 min under load (other agents
+    building), 43 tests in 11 classes, 0 failures; then `python3 -I .github/scripts/keycloak_tests_ran.py`:
+    "11 classes, 43 tests ran", exit 0 (before the comment fix it reported the two Javadoc-only classes, exit 1).
+  - The cosign invocation of the action against a throwaway local registry with htpasswd auth (key-based instead of
+    keyless, `--use-signing-config=false --tlog-upload=false`): the copied podman auth file works as `DOCKER_CONFIG`
+    (without it: `UNAUTHORIZED`), `cosign verify` passes, and after `scripts/sbom.sh attach` plus the signature, ORAS
+    `discover` lists both the CycloneDX referrer and the sigstore bundle. Registry and test images removed afterwards.
+  - `just docs-build`: "No issues found".
+  - Not run: `just test` in full. Nothing under `services/`, `libs/`, `apps/`, `pom.xml` or the Go/Rust trees changed;
+    the pull request's CI runs it.
+- **Proven only after merge** (a pull request does not run `images.yml`): the gate, the signature and the
+  attestation. The orchestrator checks the first `images` run on `main` after the merge (it starts with the push, its
+  `wait-for-ci` job finishes after `ci`, `codeql` and `semgrep`; then the four image jobs). The merge commit touches
+  `.github/actions/image-publish/**` and `images.yml`, so the push triggers it. For one image (say core-service,
+  `<sha>` the merge commit, `<digest>` from the job log's `digest=` line or the run summary's attestation):
+  ```bash
+  repo=davidbejar/hoops-academy
+  img=ghcr.io/$repo/core-service@<digest>
+  podman run --rm ghcr.io/sigstore/cosign/cosign:v3.1.4 verify "$img" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-identity "https://github.com/$repo/.github/workflows/images.yml@refs/heads/main"
+  gh attestation verify "oci://$img" --repo "$repo" \
+    --signer-workflow "$repo/.github/workflows/images.yml" --source-ref refs/heads/main
+  ```
+  (private ghcr packages: `podman login ghcr.io` and mount the auth file as in `docs/runbooks/release.md`). Also check
+  in that run: `wait-for-ci` logs `success` for the three workflows before any image job starts. What can be proven on
+  this pull request: `keycloak-it` and `guarded-paths` appear and report.
+- **This pull request is red until the owner labels it**: it changes `.github/**` and `scripts/hooks/**`, so
+  `guarded-paths` fails until the owner sets the label `guardrails-approved` (after the last push). The label does not
+  exist yet: creating it (`gh label create guardrails-approved`) and setting it are repository writes for the owner or
+  orchestrator, not done here. The first `guarded-paths` run on the PR (event `opened`) is red by design; it proves the
+  check reports.
+- **Required checks for the ruleset on `main`** (names as `gh pr checks` prints them; all run on every pull request,
+  no path filters): `secrets-scan`, `backend`, `keycloak-it` (new), `rust`, `go`, `scripts`, `model-diagrams`,
+  `docs-site`, `flutter`, `web-browser`, `helm-chart-tests`, `tofu-check`, `dependency-check`, `trivy-fs`,
+  `zap-baseline` (workflow `ci`); `analyze (java-kotlin, manual)`, `analyze (rust, none)`, `analyze (go, manual)`
+  (`codeql`); `semgrep` (`semgrep`); `journeys` (`e2e`); `guarded-paths` (new, its own workflow). All except the two new
+  ones were seen passing on PR 24 and on the Dependabot PR 22 (Dependabot has its own `NVD_API_KEY`). Choose GitHub
+  Actions as the source of each required check, so a commit status from elsewhere cannot satisfy it. `CodeQL` and
+  `Semgrep OSS` in the list are code-scanning results, not jobs: require them, if at all, with the ruleset's code
+  scanning rule, not as status checks. **Must not be required** (push or schedule only, path filters): the jobs of
+  `images.yml` (`wait-for-ci`, `service (core-service)` …, `web`, `pdf`, `finance`), of `pages.yml` (`build`,
+  `deploy`), `bump-pins.yml` and `mutation.yml`.
+- **Decisions/ADRs**: ADR-0080 (gate job instead of `workflow_run`; keyless cosign as a container plus `actions/attest`,
+  attestation in GitHub's store; `guarded-paths` on `pull_request` with an owner-sent label event that a later run
+  revokes; what it does not stop under AG-05).
+- **Open points**:
+  - Deploying by digest and verifying the signature before a deploy (decision 129; the chart half of TM-08): the
+    `hoops-lib` image helper renders `repository:tag`; it would need a `digest` value per image, and
+    `deploy/cloud/install.sh` would resolve the digest of the commit's tag and run `cosign verify` (identity as above)
+    before `helm upgrade`. WP151 owns `deploy/helm/**`; not touched here.
+  - `guarded-paths` to `pull_request_target` once it is on `main` (the base branch's copy judges; a one-line trigger
+    change, itself a guarded change), and CODEOWNERS with the owner's required review once agents have their own
+    credential (AG-05, decision 126).
+  - The hook does not ask before `gh pr edit --add-label` / `gh label create` (ADR-0078's `ASK_RULES`): an agent with
+    the owner's login can set `guardrails-approved` itself. A rule for that label belongs to the hook (WP154's area).
+  - Every Dependabot GitHub Actions PR and every `bump-pins` PR that moves a pin under `.github/` (Trivy, cosign) now
+    needs the label; `docs/runbooks/release.md` section 6 and the `wp-round` merge steps could say so (not edited:
+    `.claude/**` is a guarded path of its own and the skill is the orchestrator's).
+  - The SBOM referrers stay unsigned (`actions/attest` with `sbom-path`, or `cosign attest --type cyclonedx`).
+  - `wait-for-ci` holds a runner while it polls (free for a public repository); an images run for a commit whose CI was
+    re-run to green must itself be re-run.
