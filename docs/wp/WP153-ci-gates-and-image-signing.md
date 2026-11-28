@@ -107,6 +107,10 @@ Decisions 122 and 125 (FOLLOW-UPS). ADR-0080 is reserved for you.
     (without it: `UNAUTHORIZED`), `cosign verify` passes, and after `scripts/sbom.sh attach` plus the signature, ORAS
     `discover` lists both the CycloneDX referrer and the sigstore bundle. Registry and test images removed afterwards.
   - `just docs-build`: "No issues found".
+  - PR 26's `semgrep` was red on `use-defused-xml-parse` (`xml.etree` in `keycloak_tests_ran.py`): the checker now reads
+    only the root `<testsuite>` start tag with regexes and fails a truncated or malformed report (red test 7240548f).
+    The semgrep job locally (podman, pinned rulesets, scan, gate): "error=26, warning=1 | accepted in baseline: 26 of
+    26", exit 0; no finding under `.github/scripts`; no baseline entry added.
   - The commit hook's isolation check: green on every commit; once (the handover commit) its first try failed on a
     Postgres Testcontainer start timeout under load (other agents' builds), the retry passed.
   - `just test` (fresh, after the last code commit): exit 0 in 1310 s. Maven `verify` (unit, integration, arch, RLS
