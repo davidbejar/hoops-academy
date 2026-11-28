@@ -107,16 +107,23 @@ Decisions 122 and 125 (FOLLOW-UPS). ADR-0080 is reserved for you.
     (without it: `UNAUTHORIZED`), `cosign verify` passes, and after `scripts/sbom.sh attach` plus the signature, ORAS
     `discover` lists both the CycloneDX referrer and the sigstore bundle. Registry and test images removed afterwards.
   - `just docs-build`: "No issues found".
-  - Not run: `just test` in full. Nothing under `services/`, `libs/`, `apps/`, `pom.xml` or the Go/Rust trees changed;
-    the pull request's CI runs it.
+  - The commit hook's isolation check: green on every commit; once (the handover commit) its first try failed on a
+    Postgres Testcontainer start timeout under load (other agents' builds), the retry passed.
+  - `just test` (fresh, after the last code commit): exit 0 in 1310 s. Maven `verify` (unit, integration, arch, RLS
+    suites, coverage gates): 0 failures, 0 errors in the surefire reports (3837 tests counted, 32 skipped); pdf-service
+    rustfmt, clippy, 105 tests, coverage 95.72 % lines (domain 99.80 %), cargo deny; finance-service gofmt, tidy,
+    golangci-lint, tests, coverage 88.68 % (domain 98.84 %), govulncheck "No vulnerabilities found".
 - **Proven only after merge** (a pull request does not run `images.yml`): the gate, the signature and the
   attestation. The orchestrator checks the first `images` run on `main` after the merge (it starts with the push, its
   `wait-for-ci` job finishes after `ci`, `codeql` and `semgrep`; then the four image jobs). The merge commit touches
-  `.github/actions/image-publish/**` and `images.yml`, so the push triggers it. For one image (say core-service,
-  `<sha>` the merge commit, `<digest>` from the job log's `digest=` line or the run summary's attestation):
+  `.github/actions/image-publish/**` and `images.yml`, so the push triggers it. Verify on `core-service` (the `pdf`
+  job may still be red from the distroless CVE that `fix-distroless-digests` handles); the digest comes from the tag,
+  which is the 40-character commit SHA of the head of that push:
   ```bash
-  repo=davidbejar/hoops-academy
-  img=ghcr.io/$repo/core-service@<digest>
+  repo=davidbejar/hoops-academy sha=<head commit of the push to main>
+  digest=$(podman run --rm quay.io/skopeo/stable:v1.20.0 inspect --format '{{.Digest}}' \
+    "docker://ghcr.io/$repo/core-service:$sha")
+  img=ghcr.io/$repo/core-service@$digest
   podman run --rm ghcr.io/sigstore/cosign/cosign:v3.1.4 verify "$img" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
     --certificate-identity "https://github.com/$repo/.github/workflows/images.yml@refs/heads/main"
@@ -125,7 +132,17 @@ Decisions 122 and 125 (FOLLOW-UPS). ADR-0080 is reserved for you.
   ```
   (private ghcr packages: `podman login ghcr.io` and mount the auth file as in `docs/runbooks/release.md`). Also check
   in that run: `wait-for-ci` logs `success` for the three workflows before any image job starts. What can be proven on
-  this pull request: `keycloak-it` and `guarded-paths` appear and report.
+  this pull request: `keycloak-it` and `guarded-paths` appear and report, and after the owner's label
+  `gh pr checks` shows `guarded-paths` as pass (the run of the `labeled` event supersedes the red runs before it: the
+  flow rests on that).
+- **The label is the last step before the merge.** Any event after it (a push, the rebase this branch needs once
+  `fix-distroless-digests` lands, since both touch `scripts/bump_pins.py`, another label) runs `guarded-paths` again
+  and it is red until the owner removes and adds `guardrails-approved`. So: rebase, wait for the other checks, then the
+  owner labels, then the rebase merge.
+- **Keyless signing inside the container**: the local run used a key. cosign v3.1.4's GitHub provider
+  (`pkg/providers/github/github.go` at the tag) is enabled by, and reads, only `ACTIONS_ID_TOKEN_REQUEST_TOKEN` and
+  `ACTIONS_ID_TOKEN_REQUEST_URL`, the two variables the step passes in; Fulcio, Rekor and the TUF root are reached over
+  the runner's network. Still proven only by the first run on `main`.
 - **This pull request is red until the owner labels it**: it changes `.github/**` and `scripts/hooks/**`, so
   `guarded-paths` fails until the owner sets the label `guardrails-approved` (after the last push). The label does not
   exist yet: creating it (`gh label create guardrails-approved`) and setting it are repository writes for the owner or
@@ -159,5 +176,8 @@ Decisions 122 and 125 (FOLLOW-UPS). ADR-0080 is reserved for you.
     needs the label; `docs/runbooks/release.md` section 6 and the `wp-round` merge steps could say so (not edited:
     `.claude/**` is a guarded path of its own and the skill is the orchestrator's).
   - The SBOM referrers stay unsigned (`actions/attest` with `sbom-path`, or `cosign attest --type cyclonedx`).
+  - `threat-model.md`'s "hijacked GitHub Action" row (not a finding row of this package) still lists the write scopes
+    of `images.yml` as `packages: write` only; it now also has `id-token: write` and `attestations: write` in the four
+    image jobs. For the docs pass.
   - `wait-for-ci` holds a runner while it polls (free for a public repository); an images run for a commit whose CI was
     re-run to green must itself be re-run.

@@ -326,6 +326,7 @@ Dependabot covers Maven, pub and GitHub Actions. Everything else that is pinned 
 | redpanda tag of the Dev Services | common-quarkus `microprofile-config.properties` | registry |
 | Trivy tag + digest | `ci.yml`, `.github/actions/image-publish/action.yml`, `scripts/sbom.sh`, `infra/tofu/check.sh` | Docker Hub |
 | cyclonedx-cli, ORAS tag + digest | `scripts/sbom.sh` | registry |
+| cosign tag + digest (signs every pushed image, ADR-0080) | `.github/actions/image-publish/action.yml` | registry (ghcr.io) |
 | Semgrep tag + digest | `semgrep.yml` | Docker Hub |
 | ZAP `stable` digest | `ci.yml`, `scripts/zap-api-scan.sh` | ghcr.io |
 | Envoy Gateway; CloudNativePG version + SHA-256 of its release manifest (`CNPG_MANIFEST_SHA256`, checked by `install_cnpg` before `kubectl apply`) | `deploy/lib/platform.sh` (sourced by `deploy/kind/up.sh`, `deploy/cloud/install.sh`) | GitHub releases (the manifest's digest is the one GitHub records for the asset) |
