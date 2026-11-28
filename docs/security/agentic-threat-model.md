@@ -238,6 +238,11 @@ This package changes no control; wave 2 takes the High and Medium findings.
   `scripts/hooks/tenancy-gate.test.sh` (a main checkout and its worktree with stub gates). Real run: the worktree's
   hook, fed `cd <worktree> && git commit …` with the session in the main checkout, ran the isolation check in the
   worktree (6 + 4 tests, 90 s) and logged it. (a), the Keycloak CI job, is WP153's.
+- **Status (WP153, ADR-0080): (a) done.** Job `keycloak-it` of `ci.yml` (every pull request and push to `main`) runs
+  `./mvnw test -Pkeycloak-it` over the whole reactor, and `.github/scripts/keycloak_tests_ran.py` fails unless every
+  class tagged `keycloak` has a surefire report with a test that ran (11 classes: `scripts/tests/test_ci_gates.py`,
+  `test_keycloak_tests_ran.py`). Locally the same command ran all 11 green, 43 tests (WP153 handover); the job's first
+  run is the pull request's.
 
 ### AG-02 — Commits and ref changes outside a parsed `git commit` / `git push` are ungated; `main` is unprotected (High 6: L2 × I3)
 - **Evidence.** The hook classifies only the `commit` and `push` subcommands (`.claude/hooks/tenancy-gate.sh:58-66`);
@@ -251,6 +256,12 @@ This package changes no control; wave 2 takes the High and Medium findings.
   orchestrator then pushes the WP branch, waits for green and ff-merges (*to verify*: that a ruleset's required checks
   also refuse a direct push of an unchecked commit). `images` runs on a green `ci` (`workflow_run`) instead of its own
   push trigger.
+- **Status (WP153, ADR-0080): the CI half done; the ruleset is the orchestrator's step after the round.** `images.yml`
+  keeps its push trigger (under `workflow_run`, `github.sha` would be the branch head, not the checked commit) and its
+  image jobs need a `wait-for-ci` job that passes only when the push runs of `ci`, `codeql` and `semgrep` on `main` for
+  the same commit are green (`.github/scripts/wait_for_ci.py`, `scripts/tests/test_wait_for_ci.py`); the check names the
+  ruleset must require are in WP153's handover. The gate is proven only by the first push to `main` after the merge.
+  The hook half (commits outside a parsed `git commit`) is unchanged.
 
 ### AG-03 — Secret scanning skips the Markdown agents write and the public site publishes (High 6: L2 × I3)
 - **Evidence.** `.gitleaks.toml:6-12` allowlists every path matching `docs/.*\.md$` and `\.claude/skills/.*`; the
@@ -282,6 +293,14 @@ This package changes no control; wave 2 takes the High and Medium findings.
   catches mistakes and makes a change visible, it does not stop a determined agent); a merge step in `wp-round` that
   shows the owner the branch's changes to those paths. Enforcement once AG-05 and AG-02 are in place: `CODEOWNERS` with
   required review by the owner's own account for the same paths.
+- **Status (WP153, ADR-0080): the tripwire done, not the enforcement.** Workflow `guarded-paths` (every pull request and
+  its label changes, no path filter) lists the pull request's files through the API and fails on any change to
+  `.claude/**`, `scripts/hooks/**`, `.github/**`, `.gitleaks.toml`, `.pre-commit-config.yaml`, `.mcp.json` or a
+  `CLAUDE.md`, except on the run of a `labeled` event for `guardrails-approved` sent by the repository owner; a later
+  push or label change needs the label again (`.github/scripts/guarded_paths.py`, `test_guarded_paths.py`).
+  Instead of a self-declared decision number, an owner action. Limits: agents use the owner's login (AG-05), so an
+  agent can set the label itself (`gh pr edit --add-label` does not ask in the hook); `pull_request` runs the pull
+  request's own copy of the check. A control once AG-05 is done, with `pull_request_target` or CODEOWNERS.
 
 ### AG-05 — Agents act with the owner's identity, including an admin `gh` login (High 6: L2 × I3)
 - **Evidence.** `gh auth status` (scopes only read): the login every agent's shell uses has the scopes `repo`,
@@ -343,6 +362,10 @@ This package changes no control; wave 2 takes the High and Medium findings.
   test fixed in a later commit after WP118's realm change (`docs/wp/FOLLOW-UPS.md:1224-1225`).
 - **Control (small work item, with AG-02).** The orchestrator pushes the WP branch and merges only on its green `ci`
   run, quoting the run id in the plan table instead of the agent's numbers.
+- **Status (WP153, ADR-0080): images and the Keycloak path done; Pages unchanged.** An image is built and pushed only
+  after the commit's `ci`, `codeql` and `semgrep` runs on `main` are green (AG-02), and the Keycloak-tagged tests are a
+  CI job (AG-01), so an agent's "verified" no longer stands alone for either. `pages.yml` still publishes from the push
+  (documentation only); the pull request flow (WP154, decision 125) is the orchestrator's half.
 
 ### AG-09 — Instructions in tool output and fetched content (Medium 4: L2 × I2)
 - **Evidence.** The jqwik line in test logs addresses AI agents (`docs/HANDOVER.md:300-301`); the control is a sentence

@@ -41,9 +41,9 @@ deploy/helm/tests/run.sh       # lint, snapshots, kubeconform, policy assertions
 just e2e                       # journey on compose (docs/runbooks/e2e.md)
 ```
 Also: ADR for any decision taken, handover notes in `docs/wp`, `docs/roadmap.md` updated. CI must be green on the
-release commit in all five workflows (`ci`, `e2e` with the ZAP API scans, `images` with the SBOMs of section 3,
-`codeql`, `semgrep`; the SAST/DAST gates and their expiring acceptances: ADR-0045, `docs/security/sast-dast.md`), and no
-acceptance may be past its expiry.
+release commit in all five workflows (`ci`, `e2e` with the ZAP API scans, `images` with the SBOMs and signatures of
+section 3, `codeql`, `semgrep`; the SAST/DAST gates and their expiring acceptances: ADR-0045,
+`docs/security/sast-dast.md`), and no acceptance may be past its expiry.
 Dependency bumps arrive as weekly grouped Dependabot PRs (`.github/dependabot.yml`: Maven with Quarkus in its own
 group, pub for `apps/web`, GitHub Actions); `ci` and `e2e` run on each PR. Container base images, the chart's image
 tags and the Envoy Gateway / kind pins are bumped by the weekly `bump-pins` PR (section 6). Ignored on purpose: semver-major updates of
@@ -105,8 +105,29 @@ scripts/sbom.sh generate core-service localhost/hoops/core-service:dev target/sb
 scripts/sbom.sh generate web localhost/hoops/web:dev target/sbom
 scripts/sbom.sh validate target/sbom
 ```
-No signed attestation yet (no cosign / `actions/attest-sbom`, ADR-0043). `trivy sbom target/sbom/<file>` scans an SBOM
-for vulnerabilities without the image.
+The SBOM referrers themselves are not signed (no `actions/attest-sbom`, ADR-0043). `trivy sbom target/sbom/<file>`
+scans an SBOM for vulnerabilities without the image.
+
+### Signature and provenance
+ADR-0080 (WP153, TM-08). `images.yml` builds only after the commit's `ci`, `codeql` and `semgrep` runs on `main` are
+green (job `wait-for-ci`), and every pushed digest is signed with cosign, keyless, under the identity of the workflow
+on `main`, and carries a SLSA build provenance attestation in the repository's attestation store. Verify both before
+deploying a digest (cosign runs from the image `image-publish` pins; ghcr.io packages that are private need a login:
+`podman login ghcr.io` and `-v "$REGISTRY_AUTH_FILE:/docker/config.json:ro" -e DOCKER_CONFIG=/docker`):
+```bash
+repo=davidbejar/hoops-academy                                   # <owner>/<repo>
+img=ghcr.io/$repo/core-service@sha256:<digest>                  # the digest, never the tag
+cosign=ghcr.io/sigstore/cosign/cosign:v3.1.4                     # image-publish/action.yml pins the digest
+podman run --rm "$cosign" verify "$img" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity "https://github.com/$repo/.github/workflows/images.yml@refs/heads/main"
+gh attestation verify "oci://$img" --repo "$repo" \
+  --signer-workflow "$repo/.github/workflows/images.yml" --source-ref refs/heads/main
+```
+cosign prints the certificate's claims (the commit in `githubWorkflowSha` must be the image's tag); `gh attestation
+verify` prints the workflow run that built the digest. The digest of a tag: `podman run --rm
+quay.io/skopeo/stable:v1.20.0 inspect --format '{{.Digest}}' docker://ghcr.io/$repo/core-service:<commit sha>`. The
+chart still deploys by tag and nothing checks the signature at deploy time (open point of ADR-0080).
 
 ## 4. Deploy with Helm
 Umbrella chart `deploy/helm/hoops`; values `values.yaml` (defaults), `values-kind.yaml`, git-ignored `values-local.yaml`.
