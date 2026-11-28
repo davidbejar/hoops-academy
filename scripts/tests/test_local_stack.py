@@ -55,6 +55,18 @@ class Nginx(unittest.TestCase):
             for header in COMMON:
                 self.assertNotRegex(text, rf"(?m)^add_header {header} ", f"{name}: {header}")
 
+    def test_the_proxys_own_429_carries_the_deny_headers(self):
+        # e2e run 46188389322: ZAP 10038 / 10063 on nginx's bare 429 page of a rate-limited export. Every limited
+        # location inherits one server-level error_page that answers from a named location with the deny pages'
+        # headers; an add_header in the limited locations themselves would also land on the services' proxied answers.
+        conf = (ROOT / "infra/compose/nginx.conf").read_text()
+        self.assertIn("limit_req_status 429;", conf)
+        self.assertEqual(re.findall(r"(?m)^\s*error_page .*$", conf), ["    error_page 429 @rate_limited;"])
+        block = re.search(r"(?m)^    location @rate_limited \{([^}]*)\}", conf)
+        self.assertIsNotNone(block, "no server-level location @rate_limited")
+        self.assertIn("include /etc/nginx/hoops/deny-headers.conf;", block.group(1))
+        self.assertIn("return 429;", block.group(1))
+
     def test_backends_are_named_once(self):
         conf = (ROOT / "infra/compose/nginx.conf").read_text()
         self.assertEqual(re.findall(r"proxy_pass http://host\.containers\.internal", conf), [])
