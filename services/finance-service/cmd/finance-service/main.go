@@ -1,5 +1,8 @@
 // Command finance-service serves an academy's finance (ADR-0051 §2, ADR-0055, ADR-0056): it migrates the schema as
 // finance_migrator, connects as finance_app, consumes core's roster topics into its replica and serves finance.yaml.
+//
+//	finance-service           serve (and migrate first unless FINANCE_MIGRATE_AT_START=false)
+//	finance-service migrate   migrate as finance_migrator and exit (the chart's init container, TM-01, ADR-0079)
 package main
 
 import (
@@ -32,13 +35,44 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	command := serve
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "migrate":
+			command = migrate
+		default:
+			slog.Error("finance-service: unknown command (none: serve; migrate: migrate and exit)",
+				slog.String("command", os.Args[1]))
+			os.Exit(2)
+		}
+	}
+	if err := command(); err != nil {
 		slog.Error("finance-service stopped", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 }
 
-func run() error {
+// migrate applies the schema's migrations as finance_migrator and returns; it reads nothing but the database settings.
+func migrate() error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	database, err := config.LoadMigration(os.Getenv)
+	if err != nil {
+		return err
+	}
+	log, _, err := telemetry.Setup(ctx, false, os.Stdout)
+	if err != nil {
+		return err
+	}
+	applied, err := persistence.Migrate(ctx, database.MigratorURL(), db.Migrations)
+	if err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	log.Info("schema finance migrated", slog.Int("applied", applied))
+	return nil
+}
+
+func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	cfg, err := config.Load(os.Getenv)
@@ -52,11 +86,15 @@ func run() error {
 	defer func() { _ = shutdownTelemetry(context.WithoutCancel(ctx)) }()
 	slog.SetDefault(log)
 
-	applied, err := persistence.Migrate(ctx, cfg.Database.MigratorURL(), db.Migrations)
-	if err != nil {
-		return fmt.Errorf("migrate: %w", err)
+	if cfg.Database.MigrateAtStart {
+		applied, err := persistence.Migrate(ctx, cfg.Database.MigratorURL(), db.Migrations)
+		if err != nil {
+			return fmt.Errorf("migrate: %w", err)
+		}
+		log.Info("schema finance migrated", slog.Int("applied", applied))
+	} else {
+		log.Info("no migration at start (FINANCE_MIGRATE_AT_START=false): the schema was migrated before")
 	}
-	log.Info("schema finance migrated", slog.Int("applied", applied))
 	pool, err := persistence.NewPool(ctx, cfg.Database.AppURL(), telemetry.NewQueryTracer(otel.GetTracerProvider()))
 	if err != nil {
 		return err

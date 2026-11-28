@@ -12,13 +12,15 @@ import (
 )
 
 // Database is where and as whom the service connects: finance_app for everything it does, finance_migrator only
-// to migrate at start (ADR-0006).
+// to migrate (ADR-0006): at start unless MigrateAtStart is off, which the chart sets because its init container runs
+// `finance-service migrate` instead and the serving process never holds the migrator password (TM-01, ADR-0079).
 type Database struct {
 	URL              string // postgres://host:port/db (a jdbc:postgresql:// URL is accepted too)
 	AppUser          string
 	AppPassword      string
 	MigratorUser     string
 	MigratorPassword string
+	MigrateAtStart   bool
 }
 
 // AppURL connects as the app role.
@@ -83,7 +85,7 @@ func Defaults() Config {
 	return Config{
 		HTTPPort: 8085,
 		Database: Database{URL: "postgres://localhost:5432/hoops?sslmode=disable", AppUser: "finance_app",
-			MigratorUser: "finance_migrator"},
+			MigratorUser: "finance_migrator", MigrateAtStart: true},
 		OIDC:        OIDC{AuthServerURL: "http://localhost:8080/auth/realms/academy", Audience: "finance-service"},
 		Kafka:       Kafka{Enabled: true, Brokers: []string{"localhost:19092"}},
 		DuesJob:     DuesJob{Enabled: true, Interval: time.Hour},
@@ -102,17 +104,20 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 	text("FINANCE_DB_USER", &c.Database.AppUser)
-	text("FINANCE_MIGRATOR_USER", &c.Database.MigratorUser)
 	text("OIDC_AUTH_SERVER_URL", &c.OIDC.AuthServerURL)
 	text("OIDC_ISSUER", &c.OIDC.Issuer)
 	text("OIDC_AUDIENCE", &c.OIDC.Audience)
 	c.Database.AppPassword = getenv("FINANCE_APP_PASSWORD")
-	c.Database.MigratorPassword = getenv("FINANCE_MIGRATOR_PASSWORD")
 	if c.Database.AppPassword == "" {
 		problems = append(problems, "FINANCE_APP_PASSWORD is not set")
 	}
-	if c.Database.MigratorPassword == "" {
-		problems = append(problems, "FINANCE_MIGRATOR_PASSWORD is not set")
+	switch getenv("FINANCE_MIGRATE_AT_START") {
+	case "", "true":
+		problems = append(problems, readMigrator(getenv, &c.Database)...)
+	case "false":
+		c.Database.MigrateAtStart = false
+	default:
+		problems = append(problems, "FINANCE_MIGRATE_AT_START must be true or false")
 	}
 	if v := getenv("FINANCE_HTTP_PORT"); v != "" {
 		port, err := strconv.Atoi(v)
@@ -121,13 +126,7 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		c.HTTPPort = port
 	}
-	if v := getenv("FINANCE_DB_URL"); v != "" {
-		v = strings.Replace(strings.TrimPrefix(v, "jdbc:"), "postgresql://", "postgres://", 1)
-		if !strings.HasPrefix(v, "postgres://") {
-			problems = append(problems, "FINANCE_DB_URL must be a postgres:// or jdbc:postgresql:// URL")
-		}
-		c.Database.URL = v
-	}
+	problems = append(problems, readDatabaseURL(getenv, &c.Database)...)
 	if v := getenv("HOOPS_CORS_ORIGINS"); v != "" {
 		c.CORSOrigins = splitList(v)
 	}
@@ -138,6 +137,41 @@ func Load(getenv func(string) string) (Config, error) {
 		return c, errors.New("configuration: " + strings.Join(problems, "; "))
 	}
 	return c, nil
+}
+
+// LoadMigration reads what `finance-service migrate` needs: the database URL and the migrator, nothing else (no app
+// password, broker or realm). Errors never repeat a value.
+func LoadMigration(getenv func(string) string) (Database, error) {
+	d := Defaults().Database
+	problems := append(readMigrator(getenv, &d), readDatabaseURL(getenv, &d)...)
+	if len(problems) > 0 {
+		return d, errors.New("configuration: " + strings.Join(problems, "; "))
+	}
+	return d, nil
+}
+
+func readMigrator(getenv func(string) string, d *Database) []string {
+	if v := strings.TrimSpace(getenv("FINANCE_MIGRATOR_USER")); v != "" {
+		d.MigratorUser = v
+	}
+	d.MigratorPassword = getenv("FINANCE_MIGRATOR_PASSWORD")
+	if d.MigratorPassword == "" {
+		return []string{"FINANCE_MIGRATOR_PASSWORD is not set"}
+	}
+	return nil
+}
+
+func readDatabaseURL(getenv func(string) string, d *Database) []string {
+	v := getenv("FINANCE_DB_URL")
+	if v == "" {
+		return nil
+	}
+	v = strings.Replace(strings.TrimPrefix(v, "jdbc:"), "postgresql://", "postgres://", 1)
+	d.URL = v
+	if !strings.HasPrefix(v, "postgres://") {
+		return []string{"FINANCE_DB_URL must be a postgres:// or jdbc:postgresql:// URL"}
+	}
+	return nil
 }
 
 func readDuesJob(getenv func(string) string, j *DuesJob) []string {
