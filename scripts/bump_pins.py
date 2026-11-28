@@ -169,6 +169,10 @@ PINS = [
     Pin("pre-commit hooks", [".pre-commit-config.yaml"],
         r"github\.com/pre-commit/pre-commit-hooks\n\s+rev: (?P<sha>[0-9a-f]{40}) # frozen: (?P<tag>v[\d.]+)",
         "git-tag", git="https://github.com/pre-commit/pre-commit-hooks"),
+    # WP153 (TM-08, ADR-0080): the cosign that signs every pushed image, run as a container by image-publish
+    Pin("cosign", [".github/actions/image-publish/action.yml"],
+        rf"sigstore/cosign/cosign:(?P<tag>[\w.\-]+)@(?P<digest>{DIGEST})", "image",
+        repo="ghcr.io/sigstore/cosign/cosign", tag_re=SEMVER),
 ]
 
 

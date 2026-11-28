@@ -2,9 +2,11 @@ name: image-publish
 description: >-
   What every image job of images.yml does after the build and its start check: Trivy scan (fails on a fixable
   HIGH/CRITICAL), CycloneDX SBOMs validated and kept as the artifact `sbom-<name>` (90 days), and on main with a
-  registry configured the push to the registry plus the SBOMs as OCI referrers (ADR-0043). Run actions/checkout
-  first: scripts/sbom.sh is in the checkout. The image is built and podman-local (localhost/...); the caller's job
-  needs `packages: write` for the push.
+  registry configured the push to the registry plus the SBOMs as OCI referrers (ADR-0043), a keyless cosign signature
+  of the pushed digest and a SLSA build provenance attestation (ADR-0080, TM-08). Run actions/checkout first:
+  scripts/sbom.sh is in the checkout. The image is built and podman-local (localhost/...); the caller's job needs
+  `packages: write` for the push, `id-token: write` for the signing certificates (GitHub OIDC to Sigstore) and
+  `attestations: write` for the attestation.
 inputs:
   name:
     description: Image name in the registry and in the SBOM file names, e.g. core-service or web.
@@ -61,6 +63,7 @@ runs:
         if-no-files-found: error
         retention-days: 90
     - name: Push
+      id: push
       if: ${{ inputs.push == 'true' }}
       shell: bash
       env:
@@ -82,5 +85,38 @@ runs:
         echo "$pass" | podman login -u "$user" --password-stdin "${registry%%/*}"
         podman tag "$IMAGE" "$registry/$NAME:$SHA"
         podman push --digestfile digest.txt "$registry/$NAME:$SHA"
+        echo "name=$registry/$NAME" >> "$GITHUB_OUTPUT"
+        echo "digest=$(cat digest.txt)" >> "$GITHUB_OUTPUT"
         # the SBOMs as OCI referrers of the pushed digest (ghcr.io: ORAS falls back to the referrers tag schema)
         scripts/sbom.sh attach "$registry/$NAME@$(cat digest.txt)" sbom "$REGISTRY_AUTH_FILE"
+    # Keyless: cosign takes the job's GitHub OIDC token (ACTIONS_ID_TOKEN_REQUEST_*), Fulcio issues a short-lived
+    # certificate for this workflow's identity (.github/workflows/images.yml@refs/heads/main), the signature goes to the
+    # registry next to the digest and into the public Rekor log. By digest, never by tag: a tag can move.
+    - name: Sign the pushed digest (cosign, keyless)
+      if: ${{ inputs.push == 'true' }}
+      shell: bash
+      env:
+        COSIGN_IMAGE: ghcr.io/sigstore/cosign/cosign:v3.1.4@sha256:0f06154836d2de34f887a5c273506d52ca43edaa1d9e53e6510fa78a48f69c2d
+        IMAGE_NAME: ${{ steps.push.outputs.name }}
+        DIGEST: ${{ steps.push.outputs.digest }}
+        REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
+      run: |
+        set -euo pipefail
+        # cosign reads a Docker config directory; podman's auth file has the same `auths` layout
+        config=$(mktemp -d "$RUNNER_TEMP/cosign.XXXXXX")
+        trap 'rm -rf "$config"' EXIT
+        install -m 0600 "$REGISTRY_AUTH_FILE" "$config/config.json"
+        # --user 0: in rootless Podman the container's root is the runner's user, which can read the 0600 file; the
+        # image's own user (65532) maps to a sub-uid that cannot (as in scripts/sbom.sh)
+        podman run --rm --user 0 -e HOME=/tmp -e DOCKER_CONFIG=/docker \
+          -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN -v "$config:/docker:ro" \
+          "$COSIGN_IMAGE" sign --yes "$IMAGE_NAME@$DIGEST"
+    # SLSA build provenance (which workflow, commit and runner built the digest), signed through Sigstore and kept in
+    # the repository's attestation store: `gh attestation verify` (docs/runbooks/release.md). Not pushed to the
+    # registry: that would need the registry login inside the action and `artifact-metadata: write`.
+    - name: Build provenance attestation
+      if: ${{ inputs.push == 'true' }}
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ${{ steps.push.outputs.name }}
+        subject-digest: ${{ steps.push.outputs.digest }}
