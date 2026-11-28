@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 HOOK_LABEL="tenant isolation check (academy A cannot read academy B)"
-HOOK_CI_NOTE="CI does NOT run this test: it is tagged keycloak, which verify excludes"
+HOOK_CI_NOTE="CI runs it too, in the keycloak-it job of ci.yml (verify excludes the keycloak tag; ADR-0080)"
 source scripts/hooks/_common.sh
 
 require_podman
