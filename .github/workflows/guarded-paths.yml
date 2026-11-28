@@ -1,0 +1,44 @@
+name: guarded-paths
+
+# AG-04 (ADR-0080): a pull request that changes a guardrail or an instruction file (.claude/**, scripts/hooks/**,
+# .github/**, .gitleaks.toml, .pre-commit-config.yaml, CLAUDE.md, .mcp.json; a nested .claude/ or CLAUDE.md too) is red
+# until the repository owner sets the label `guardrails-approved`; the check passes on the run of that label event and a
+# later push or label change makes it red again (remove and add the label). .github/scripts/guarded_paths.py decides.
+# Its own file, not a job of ci.yml: the label events re-run this job only. No path filter: a required check must report
+# on every pull request, so the script passes the ones that touch nothing guarded.
+# Limits (ADR-0080): `pull_request` runs the pull request's own copy of this file, so a pull request can rewrite the check
+# it is judged by (the rewrite is itself a guarded change, but the rewritten check judges it); agents use the owner's
+# login (AG-05), so the label stops mistakes and makes guardrail changes visible, not an agent that sets it itself.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  guarded-paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # the pull request files API
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Changed files (the pull request files API, renames with their old name)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | {filename, previous_filename} | @json' > "$RUNNER_TEMP/files.jsonl"
+      - name: Guardrail or instruction files need the owner's label
+        env:
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          SENDER: ${{ github.event.sender.login }}
+          APPROVER: ${{ github.repository_owner }}
+        run: python3 -I .github/scripts/guarded_paths.py "$RUNNER_TEMP/files.jsonl"
