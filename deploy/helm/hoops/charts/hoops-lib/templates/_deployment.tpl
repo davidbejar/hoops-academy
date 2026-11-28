@@ -4,6 +4,10 @@ The Deployment of a service. Arguments (a dict):
   env       the container's env section as the chart renders it (from "env:" on, unindented); empty: none
   reloader  the pod reads a Secret, so global.reloader.enabled annotates it for Stakater Reloader
   tmp       an emptyDir at /tmp (the JVM needs one; the Rust and Go binaries write nothing)
+  migrate   the schema migration (TM-01, ADR-0079), or empty for none: a dict with env (the init container's env section
+            as the chart renders it, from "env:" on) and args (optional). It runs as init container `migrate` with the
+            service's image, ConfigMap, resources and security context (and an /tmp of its own with tmp), so the service
+            container starts only once it has exited 0 and never holds what only the migration gets.
 Values read from the chart: replicaCount (left out while hpa.enabled), port, image, imagePullSecrets, podSecurityContext,
 securityContext, resources, metrics, podAnnotations, existingSecret, probes (mode http or tcp), nodeSelector, tolerations,
 affinity. The pod rolls when the chart's templates/configmap.yaml changes (checksum/env).
@@ -53,6 +57,27 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml $c.Values.podSecurityContext | nindent 8 }}
+      {{- with .migrate }}
+      initContainers:
+        - name: migrate
+          image: {{ include "hoops-lib.image" $c | quote }}
+          imagePullPolicy: {{ $c.Values.image.pullPolicy }}
+          {{- with .args }}
+          args: [{{ join ", " . }}]
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-env
+          {{- .env | trim | nindent 10 }}
+          resources:
+            {{- toYaml $c.Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $c.Values.securityContext | nindent 12 }}
+          {{- if $.tmp }}
+          volumeMounts:
+            - {name: migrate-tmp, mountPath: /tmp}
+          {{- end }}
+      {{- end }}
       containers:
         - name: {{ $fullname }}
           image: {{ include "hoops-lib.image" $c | quote }}
@@ -109,11 +134,18 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+          {{- end }}
+      {{- if .tmp }}
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
-          {{- end }}
+        {{- if .migrate }}
+        - name: migrate-tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        {{- end }}
+      {{- end }}
       {{- with $c.Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

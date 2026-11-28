@@ -1,23 +1,10 @@
 {{- if .Values.networkPolicy.enabled }}
-# Only the Envoy Gateway proxies and pods of this namespace may reach the service.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ include "hoops-lib.fullname" . }}
-  labels:
-    {{- include "hoops-lib.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels:
-      {{- include "hoops-lib.selectorLabels" . | nindent 6 }}
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ .Values.networkPolicy.gatewayNamespace }}
-        - podSelector: {}
-      ports:
-        - port: http
-          protocol: TCP
+{{- $egress := .Values.networkPolicy.egress }}
+{{- $targets := list }}
+{{- range $name, $target := $egress.targets }}{{ if $target }}{{ $targets = append $targets $target }}{{ end }}{{ end }}
+{{- if include "hoops-lib.eventsEnabled" . }}{{ $targets = append $targets $egress.broker }}{{ end }}
+# Only the Envoy Gateway proxies and pods of this namespace may reach the service (the collector's scrape among them).
+# Egress (TM-02, ADR-0079): DNS, networkPolicy.egress.targets (Postgres, Keycloak and the peers the umbrella names), the
+# broker's Kafka port with events, the collector's OTLP gRPC port with the umbrella's collector, egress.extra; nothing else.
+{{ include "hoops-lib.networkPolicy" (dict "ctx" . "from" (include "hoops-service.ingressFrom" .) "targets" $targets "scrape" false) }}
 {{- end }}

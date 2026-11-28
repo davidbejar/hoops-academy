@@ -317,11 +317,27 @@ core:
   secretEnv:
     - {name: CORE_APP_PASSWORD,          secretName: hoops-db-core-app,       key: password}
     - {name: CORE_PLATFORM_PASSWORD,     secretName: hoops-db-core-platform,  key: password}
-    - {name: CORE_MIGRATOR_PASSWORD,     secretName: hoops-db-core-migrator,  key: password}
     - {name: CORE_SERVICE_CLIENT_SECRET, secretName: hoops-oidc-core-service, key: client-secret}
     # Only for an SMTP server with a login; the pod starts without the Secret (kind has none, secrets.sh writes it when
     # .env sets SMTP_PASSWORD). Create it before the install (ADR-0012), or restart core after creating it later.
     - {name: SMTP_PASSWORD,              secretName: hoops-smtp,              key: password, optional: true}
+  # Flyway as core_migrator in the init container migrate, which alone holds its password (TM-01, ADR-0079). Quarkus boots
+  # core's Keycloak admin client before Flyway runs, so the migration needs the client secret too.
+  migration:
+    enabled: true
+    secretEnv:
+      - {name: CORE_MIGRATOR_PASSWORD,     secretName: hoops-db-core-migrator,  key: password}
+      - {name: CORE_SERVICE_CLIENT_SECRET, secretName: hoops-oidc-core-service, key: client-secret}
+  # Egress beyond DNS, Postgres, Keycloak, the broker and the collector (TM-02): the peers core calls (usage of game and
+  # athlete, the PDF renderer) and the SMTP host of SMTP_HOST (the chart's Mailpit). A real SMTP server outside the
+  # cluster: networkPolicy.egress.extra (and smtp: null).
+  networkPolicy:
+    egress:
+      targets:
+        game-service:    {podLabels: {app.kubernetes.io/name: game-service},    port: 8082}
+        athlete-service: {podLabels: {app.kubernetes.io/name: athlete-service}, port: 8083}
+        pdf-service:     {podLabels: {app.kubernetes.io/name: pdf-service},     port: 8084}
+        smtp:            {podLabels: {app.kubernetes.io/name: mailhog},         port: 1025}
 
 game:
   enabled: true
@@ -353,8 +369,19 @@ game:
     offEnv: {GAME_ROSTER_CONSUMER_ENABLED: "false"}
   secretEnv:
     - {name: GAME_APP_PASSWORD,          secretName: hoops-db-game-app,       key: password}
-    - {name: GAME_MIGRATOR_PASSWORD,     secretName: hoops-db-game-migrator,  key: password}
     - {name: GAME_SERVICE_CLIENT_SECRET, secretName: hoops-oidc-game-service, key: client-secret}
+  # Flyway as game_migrator in the init container migrate, which alone holds its password (TM-01, ADR-0079).
+  migration:
+    enabled: true
+    secretEnv:
+      - {name: GAME_MIGRATOR_PASSWORD, secretName: hoops-db-game-migrator, key: password}
+  # Egress beyond DNS, Postgres, Keycloak, the broker and the collector (TM-02): core (/internal, the rest roster
+  # source) and the PDF renderer.
+  networkPolicy:
+    egress:
+      targets:
+        core-service: {podLabels: {app.kubernetes.io/name: core-service}, port: 8081}
+        pdf-service:  {podLabels: {app.kubernetes.io/name: pdf-service},  port: 8084}
 
 athlete:
   enabled: true
@@ -377,8 +404,17 @@ athlete:
     offEnv: {ATHLETE_ROSTER_CONSUMER_ENABLED: "false"}
   secretEnv:
     - {name: ATHLETE_APP_PASSWORD,          secretName: hoops-db-athlete-app,       key: password}
-    - {name: ATHLETE_MIGRATOR_PASSWORD,     secretName: hoops-db-athlete-migrator,  key: password}
     - {name: ATHLETE_SERVICE_CLIENT_SECRET, secretName: hoops-oidc-athlete-service, key: client-secret}
+  # Flyway as athlete_migrator in the init container migrate, which alone holds its password (TM-01, ADR-0079).
+  migration:
+    enabled: true
+    secretEnv:
+      - {name: ATHLETE_MIGRATOR_PASSWORD, secretName: hoops-db-athlete-migrator, key: password}
+  # Egress beyond DNS, Postgres, Keycloak, the broker and the collector (TM-02): core (/internal, the rest roster source).
+  networkPolicy:
+    egress:
+      targets:
+        core-service: {podLabels: {app.kubernetes.io/name: core-service}, port: 8081}
 
 web:
   enabled: true

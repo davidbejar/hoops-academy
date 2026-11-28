@@ -244,24 +244,10 @@ spec:
 {{- end }}
 {{- if .Values.networkPolicy.enabled }}
 ---
-# The management port (9000, health) is reachable only by the kubelet (probes are not subject to policies).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ $fullname }}
-  labels:
-    {{- include "keycloak.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels:
-      {{- include "keycloak.selectorLabels" . | nindent 6 }}
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ .Values.networkPolicy.gatewayNamespace }}
-        - podSelector: {}
-      ports:
-        - {port: http, protocol: TCP}
+# The management port (9000, health) is reachable only by the kubelet (probes are not subject to policies). In: the Envoy
+# proxies and the namespace's pods on http. Out (TM-02, ADR-0079): DNS, its database and the realm's SMTP host
+# (networkPolicy.egress.targets), egress.extra; nothing else (no identity provider or federation is configured).
+{{- $targets := list }}
+{{- range $name, $target := .Values.networkPolicy.egress.targets }}{{ if $target }}{{ $targets = append $targets $target }}{{ end }}{{ end }}
+{{ include "hoops-lib.networkPolicy" (dict "ctx" . "from" (include "keycloak.ingressFrom" .) "targets" $targets "labels" (include "keycloak.labels" .)) }}
 {{- end }}

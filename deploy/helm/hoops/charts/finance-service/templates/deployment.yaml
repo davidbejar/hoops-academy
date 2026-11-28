@@ -1,1 +1,2 @@
-{{ include "hoops-lib.deployment" (dict "ctx" . "env" (include "finance-service.env" .) "reloader" true) }}
+{{- /* The init container migrate runs `finance-service migrate` as finance_migrator first (TM-01, ADR-0079). */ -}}
+{{ include "hoops-lib.deployment" (dict "ctx" . "env" (include "finance-service.env" .) "reloader" true "migrate" (dict "env" (include "finance-service.migrateEnv" .) "args" (list "migrate"))) }}

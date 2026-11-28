@@ -1,5 +1,6 @@
 # finance-service (Go, ADR-0051 §2, ADR-0055). Behind the gateway at /api/finance (HTTPRoutes of this chart); migrates
-# its schema as finance_migrator at start and serves as finance_app; consumes core's roster topics into its replica.
+# its schema as finance_migrator in the init container migrate (`finance-service migrate`, TM-01, ADR-0079) and serves as
+# finance_app (FINANCE_MIGRATE_AT_START=false, no migrator password); consumes core's roster topics into its replica.
 fullnameOverride: finance-service
 image:
   repository: localhost/hoops/finance-service
@@ -11,7 +12,7 @@ replicaCount: 1
 port: 8085
 
 # Database (the umbrella's CNPG cluster hoops-db). Passwords from kubernetes.io/basic-auth Secrets (ADR-0012), the same
-# ones CNPG manages the roles from (databases.hoopsDb.roles).
+# ones CNPG manages the roles from (databases.hoopsDb.roles); migratorSecret is read by the init container only.
 database:
   url: postgres://hoops-db-rw:5432/hoops
   appSecret: hoops-db-finance-app

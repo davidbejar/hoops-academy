@@ -1,6 +1,8 @@
 ---
 # Source: hoops-service/templates/networkpolicy.yaml
-# Only the Envoy Gateway proxies and pods of this namespace may reach the service.
+# Only the Envoy Gateway proxies and pods of this namespace may reach the service (the collector's scrape among them).
+# Egress (TM-02, ADR-0079): DNS, networkPolicy.egress.targets (Postgres, Keycloak and the peers the umbrella names), the
+# broker's Kafka port with events, the collector's OTLP gRPC port with the umbrella's collector, egress.extra; nothing else.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -12,13 +14,13 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/name: demo-service
       app.kubernetes.io/instance: svc
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - namespaceSelector:
@@ -26,8 +28,40 @@ spec:
               kubernetes.io/metadata.name: envoy-gateway-system
         - podSelector: {}
       ports:
-        - port: http
-          protocol: TCP
+        - {port: http, protocol: TCP}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: hoops-db
+      ports:
+        - {port: 5432, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {port: 8080, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: redpanda
+      ports:
+        - {port: 9092, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: otel-collector
+      ports:
+        - {port: 4317, protocol: TCP}
 
 ---
 # Source: hoops-service/templates/pdb.yaml
@@ -42,7 +76,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   minAvailable: 1
   selector:
@@ -63,13 +97,14 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 data:
   QUARKUS_HTTP_PORT: "8099"
   DEMO_URL: "http://example.invalid"
   KAFKA_BOOTSTRAP_SERVERS: "redpanda.hoops.svc.cluster.local:9092"
   KAFKA_SASL_USERNAME: "demo-service"
   KAFKA_SECURITY_PROTOCOL: "SASL_PLAINTEXT"
+  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"
   QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.hoops.svc.cluster.local:4317"
   QUARKUS_OTEL_RESOURCE_ATTRIBUTES: "service.namespace=hoops-academy,deployment.environment.name=hoops,k8s.namespace.name=hoops"
   QUARKUS_OTEL_SDK_DISABLED: "false"
@@ -88,7 +123,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   type: ClusterIP
   selector:
@@ -113,7 +148,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
   annotations:
     # Stakater Reloader (WP87, ADR-0012): roll the pods when a Secret they read changes (ESO refresh, secrets.sh).
     secret.reloader.stakater.com/auto: "true"
@@ -132,9 +167,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: hoops-service-0.9.0
+        helm.sh/chart: hoops-service-0.10.0
       annotations:
-        checksum/env: 9ef911c96d0f23088ff179d4b2b3109c18cb2b458f227e09665ac31799c40cc4
+        checksum/env: e51a2cab01991b14561b02b6d8495c1771c756b82132f9a5cb8c63b87ba81f1e
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8099"
@@ -148,6 +183,37 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: "localhost/hoops/demo-service:1.2.3"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: demo-service-env
+          env:
+            - name: QUARKUS_INIT_AND_EXIT
+              value: "true"
+            - name: QUARKUS_FLYWAY_MIGRATE_AT_START
+              value: "true"
+            - name: DEMO_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: demo-db-migrator
+                  key: password
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: migrate-tmp, mountPath: /tmp}
       containers:
         - name: demo-service
           image: "localhost/hoops/demo-service:1.2.3"
@@ -212,6 +278,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        - name: migrate-tmp
+          emptyDir:
+            sizeLimit: 256Mi
 
 ---
 # Source: hoops-service/templates/hpa.yaml
@@ -226,7 +295,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
@@ -259,7 +328,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   targetRefs:
     - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: demo-service-batch}
@@ -302,7 +371,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   targetRefs:
     - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: demo-service-plain}
@@ -329,7 +398,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   parentRefs:
     - name: hoops
@@ -355,7 +424,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   parentRefs:
     - name: hoops
@@ -382,7 +451,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   parentRefs:
     - name: hoops
@@ -441,7 +510,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   parentRefs:
     - name: hoops
@@ -469,7 +538,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   parentRefs:
     - name: hoops

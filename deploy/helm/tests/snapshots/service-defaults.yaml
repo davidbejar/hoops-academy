@@ -1,6 +1,8 @@
 ---
 # Source: hoops-service/templates/networkpolicy.yaml
-# Only the Envoy Gateway proxies and pods of this namespace may reach the service.
+# Only the Envoy Gateway proxies and pods of this namespace may reach the service (the collector's scrape among them).
+# Egress (TM-02, ADR-0079): DNS, networkPolicy.egress.targets (Postgres, Keycloak and the peers the umbrella names), the
+# broker's Kafka port with events, the collector's OTLP gRPC port with the umbrella's collector, egress.extra; nothing else.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -12,13 +14,13 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/name: hoops-service
       app.kubernetes.io/instance: svc
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - namespaceSelector:
@@ -26,8 +28,28 @@ spec:
               kubernetes.io/metadata.name: envoy-gateway-system
         - podSelector: {}
       ports:
-        - port: http
-          protocol: TCP
+        - {port: http, protocol: TCP}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: hoops-db
+      ports:
+        - {port: 5432, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - {port: 8080, protocol: TCP}
 
 ---
 # Source: hoops-service/templates/configmap.yaml
@@ -42,7 +64,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 data:
   QUARKUS_HTTP_PORT: "8080"
   QUARKUS_OTEL_SDK_DISABLED: "true"
@@ -60,7 +82,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   type: ClusterIP
   selector:
@@ -85,7 +107,7 @@ metadata:
     app.kubernetes.io/component: backend
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: hoops-service-0.9.0
+    helm.sh/chart: hoops-service-0.10.0
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -102,9 +124,9 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: hoops-service-0.9.0
+        helm.sh/chart: hoops-service-0.10.0
       annotations:
-        checksum/env: 5855cbfa4ed0e40727729c016934ac23555755f0ddc6f0051adbbcc79dd404e8
+        checksum/env: 20f019c4d9ff891a07bfa8d18c0555686c93b5b97813b6e2baf499aff95b09d0
         prometheus.io/scrape: "true"
         prometheus.io/path: "/q/metrics"
         prometheus.io/port: "8080"
