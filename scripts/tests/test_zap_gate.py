@@ -76,5 +76,43 @@ class ZapGateTest(unittest.TestCase):
         self.assertEqual(2, code, out)
 
 
+class CoreAcceptancesTest(unittest.TestCase):
+    """The real .zap/api-core.conf against the instances of the failing e2e runs 46188389322 (attempt 1) and
+    46191161436: the boolean-SQLi differential on core's two rate-limited audit exports (nginx's 429 against the
+    service's 400) is accepted on those paths only; the same rule elsewhere, and any other rule there, still blocks."""
+
+    CONF = pathlib.Path(__file__).resolve().parents[2] / ".zap" / "api-core.conf"
+    EXPORTS = [
+        "http://localhost:8080/platform/audit-events:export?tenantId=tenantId%27+AND+%271%27%3D%271%27+--+"
+        "&from=from&to=to&action=admin.added",
+        "http://localhost:8080/api/core/audit-events:export?from=from%27+AND+%271%27%3D%271%27+--+&to=to"
+        "&action=admin.added",
+    ]
+
+    def run_real_gate(self, alerts):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = pathlib.Path(tmp, "zap.json")
+            report.write_text(json.dumps({"site": [{"alerts": alerts}]}))
+            done = subprocess.run([sys.executable, "-I", str(GATE), str(report), str(self.CONF),
+                                   "--today", "2026-11-29"], capture_output=True, text=True)
+            return done.returncode, done.stdout + done.stderr
+
+    def test_the_sqli_differential_on_each_rate_limited_audit_export_is_accepted(self):
+        for uri in self.EXPORTS:
+            code, out = self.run_real_gate([alert(40018, "SQL Injection", 3, uri)])
+            self.assertEqual(0, code, f"{uri}\n{out}")
+
+    def test_the_same_rule_on_a_path_without_the_brake_still_blocks(self):
+        code, out = self.run_real_gate([alert(40018, "SQL Injection", 3, "http://localhost:8080/api/core/audit-events"
+                                              "?from=from%27+AND+%271%27%3D%271%27+--+")])
+        self.assertEqual(1, code, out)
+
+    def test_another_rule_on_an_export_path_still_blocks(self):
+        code, out = self.run_real_gate([alert(10038, "Content Security Policy (CSP) Header Not Set", 2,
+                                              "http://localhost:8080/api/core/audit-events:export?from=from&to=to"
+                                              "&action=admin.added")])
+        self.assertEqual(1, code, out)
+
+
 if __name__ == "__main__":
     unittest.main()
