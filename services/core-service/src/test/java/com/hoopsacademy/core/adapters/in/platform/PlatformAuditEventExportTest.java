@@ -2,6 +2,7 @@ package com.hoopsacademy.core.adapters.in.platform;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.equalTo;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hoopsacademy.common.tenancy.TenantRole;
@@ -15,6 +16,8 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -26,6 +29,8 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * WP96 (decisions 67 and 68, ADR-0048): the super admin exports the audit trail of one or every academy as CSV, with
@@ -111,6 +116,26 @@ class PlatformAuditEventExportTest {
         request().queryParam("tenantId", UUID.randomUUID().toString()).get(EXPORT).then().statusCode(404);
     }
 
+    /**
+     * ZAP's boolean-based SQL injection pairs (rule 40018, e2e runs 46188389322 and 46191161436): appended to a valid
+     * value of any filter, the "true" and the "false" condition get the same 400 Problem, so the answer never depends on
+     * the injected text. The differential ZAP saw came from the gateway's 429 (the export brake), not from here.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"tenantId", "from", "to", "action"})
+    void theTrueAndTheFalseConditionOfABooleanInjectionGetTheSameAnswer(String attacked) throws Exception {
+        for (String[] pair : List.of(new String[] {"' AND '1'='1' -- ", "' AND '1'='2' -- "},
+                new String[] {" AND 1=1 -- ", " AND 1=2 -- "})) {
+            Response whenTrue = injected(attacked, pair[0]);
+            Response whenFalse = injected(attacked, pair[1]);
+
+            whenTrue.then().statusCode(400).contentType("application/problem+json")
+                    .body("violations[0].field", equalTo(attacked));
+            assertThat(whenFalse.statusCode()).isEqualTo(whenTrue.statusCode());
+            assertThat(JSON.readTree(whenFalse.asString())).isEqualTo(JSON.readTree(whenTrue.asString()));
+        }
+    }
+
     @Test
     @TestSecurity(user = "academy-admin", roles = "user")
     void academyUsersAreForbidden() {
@@ -128,6 +153,21 @@ class PlatformAuditEventExportTest {
                 .queryParam("to", t0.plus(1, ChronoUnit.MINUTES).toString());
         for (int i = 0; i < query.length; i += 2) {
             spec = spec.queryParam(query[i], query[i + 1]);
+        }
+        return spec.get(EXPORT);
+    }
+
+    /**
+     * Valid values for every filter, the payload appended to one of them and form-encoded as ZAP sends it (the path's
+     * colon stays literal); malformed on purpose, so only the response is validated.
+     */
+    private Response injected(String attacked, String payload) {
+        Map<String, String> query = Map.of("tenantId", academyA, "from", t0.toString(),
+                "to", t0.plus(1, ChronoUnit.MINUTES).toString(), "action", "admin.added");
+        RequestSpecification spec = given().filter(Contract.RESPONSES_ONLY).urlEncodingEnabled(false);
+        for (Map.Entry<String, String> param : query.entrySet()) {
+            String value = param.getKey().equals(attacked) ? param.getValue() + payload : param.getValue();
+            spec = spec.queryParam(param.getKey(), URLEncoder.encode(value, StandardCharsets.UTF_8));
         }
         return spec.get(EXPORT);
     }
