@@ -13,6 +13,9 @@ Findings are triaged into [`review-2026-11.md`](review-2026-11.md) ("Round 5 SAS
 | ZAP baseline (passive) | `ci.yml` job `zap-baseline` | nginx + Keycloak + core on compose | High/Medium alert | `.zap/baseline.conf` |
 | ZAP API scan (active) | `e2e.yml` after the journeys | each service's OpenAPI contract through nginx, signed in as the super admin | High/Medium alert | `.zap/api-<service>.conf` |
 | ZAP full scan (spider + active) | by hand (below) | nginx, Keycloak pages, the web app | — (triaged into the review) | — |
+| Keycloak-tagged tests (ADR-0080) | `ci.yml` job `keycloak-it`: every PR and push to main | `./mvnw test -Pkeycloak-it`, whole reactor: cross-tenant access through a real Keycloak login, login hardening, token rotation and audience, temporary passwords, security events | a failing test, or a tagged class without a report or with no test run (`.github/scripts/keycloak_tests_ran.py`) | — |
+| Guarded paths (ADR-0080, AG-04) | `.github/workflows/guarded-paths.yml` job `guarded-paths`: every PR and its label changes | changes to `.claude/**`, `scripts/hooks/**`, `.github/**`, `.gitleaks.toml`, `.pre-commit-config.yaml`, `.mcp.json`, any `CLAUDE.md` | such a change, except on the run of the owner's own `guardrails-approved` label event | the label, set again after every push |
+| Image gate and signing (ADR-0080, TM-03, TM-08) | `images.yml` job `wait-for-ci`, then each image job's `image-publish` | push to main: the commit's `ci`, `codeql`, `semgrep` runs; each pushed digest | a red, missing or unfinished run (nothing is built or pushed); a failed cosign signature or provenance attestation | — |
 
 Both SARIF reports (CodeQL, Semgrep) are uploaded to GitHub code scanning (Security tab). The gates read only the
 accepted files, so they behave the same locally and in CI.
