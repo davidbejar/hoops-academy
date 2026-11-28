@@ -73,6 +73,41 @@ class Tree(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("ran no test", problems[0])
 
+    def test_a_truncated_or_malformed_report_fails(self):
+        report(self.root, "libs/common", "com.x.a.Mixed", 1)
+        bad = {
+            "truncated": '<?xml version="1.0"?>\n<testsuite name="x" tests="6" skipped="0">\n  <testcase name="a"/>\n',
+            "not a testsuite": '<?xml version="1.0"?>\n<testsuites tests="6"/>\n',
+            "no tests count": '<testsuite name="x" skipped="0"></testsuite>\n',
+            "count not a number": '<testsuite name="x" tests="six" skipped="0"></testsuite>\n',
+            "duplicate attribute": '<testsuite tests="0" tests="6" skipped="0"></testsuite>\n',
+            "unclosed start tag": '<testsuite name="x" tests="6" skipped="0"\n',
+            "empty": "",
+        }
+        for why, text in bad.items():
+            with self.subTest(why=why):
+                write(self.root, "services/core-service/target/surefire-reports/"
+                      "TEST-com.x.rls.CrossTenantAccessTest.xml", text)
+                problems, _ = k.check(self.root)
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("unreadable report", problems[0])
+
+    def test_a_real_surefire_report_is_read(self):
+        write(self.root, "services/core-service/target/surefire-reports/TEST-com.x.rls.CrossTenantAccessTest.xml",
+              '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+              ' version="3.0.2" name="com.x.rls.CrossTenantAccessTest" time="108.579" tests="6" errors="0"'
+              ' skipped="1" failures="0" flakes="0">\n  <properties>\n    <property name="a" value="&lt;b&gt;"/>\n'
+              '  </properties>\n  <testcase name="t" time="0.089"/>\n</testsuite>\n')
+        report(self.root, "libs/common", "com.x.a.Mixed", 1)
+        problems, total = k.check(self.root)
+        self.assertEqual(problems, [])
+        self.assertEqual(total, 6)
+
+    def test_no_xml_parser_reads_the_reports(self):
+        # Semgrep's use-defused-xml-parse: no xml.etree / minidom / sax on a file, and no new dependency under -I
+        source = SCRIPT.read_text()
+        self.assertNotRegex(source, r"(?m)^\s*(import|from)\s+xml\b")
+
     def test_no_tagged_class_at_all_fails(self):
         empty = pathlib.Path(self.tmp.name, "empty")
         empty.mkdir()
