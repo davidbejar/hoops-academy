@@ -93,3 +93,46 @@ func TestTheDuesJobRunsHourlyUnlessConfigured(t *testing.T) {
 		}
 	}
 }
+
+// TM-01 (ADR-0079): in the chart an init container runs `finance-service migrate` as finance_migrator, and the service
+// container gets FINANCE_MIGRATE_AT_START=false and no migrator password. compose keeps migrating at start (the default).
+func TestServingWithoutMigrationNeedsNoMigratorPassword(t *testing.T) {
+	c, err := Load(env(map[string]string{"FINANCE_APP_PASSWORD": "a", "FINANCE_MIGRATE_AT_START": "false"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Database.MigrateAtStart || c.Database.MigratorPassword != "" {
+		t.Errorf("serving only %+v", c.Database)
+	}
+	c, err = Load(env(secrets))
+	if err != nil || !c.Database.MigrateAtStart {
+		t.Errorf("default: migrate at start %+v %v", c.Database, err)
+	}
+	values := map[string]string{"FINANCE_APP_PASSWORD": "a", "FINANCE_MIGRATOR_PASSWORD": "m", "FINANCE_MIGRATE_AT_START": "no"}
+	if _, err := Load(env(values)); err == nil || !strings.Contains(err.Error(), "FINANCE_MIGRATE_AT_START") {
+		t.Errorf("FINANCE_MIGRATE_AT_START=no: %v", err)
+	}
+}
+
+// The migration step needs the database and the migrator only: no app password, no broker, no realm.
+func TestTheMigrationNeedsOnlyTheMigratorPassword(t *testing.T) {
+	d, err := LoadMigration(env(map[string]string{"FINANCE_MIGRATOR_PASSWORD": "m",
+		"FINANCE_DB_URL": "jdbc:postgresql://hoops-db-rw:5432/hoops", "KAFKA_SECURITY_PROTOCOL": "SASL_PLAINTEXT"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.MigratorURL() != "postgres://finance_migrator:m@hoops-db-rw:5432/hoops" || d.AppPassword != "" {
+		t.Errorf("migration %s %+v", d.MigratorURL(), d)
+	}
+	for name, values := range map[string]map[string]string{
+		"no migrator password": {"FINANCE_APP_PASSWORD": "a"},
+		"bad url":              {"FINANCE_MIGRATOR_PASSWORD": "secret-m", "FINANCE_DB_URL": "mysql://x"},
+	} {
+		_, err := LoadMigration(env(values))
+		if err == nil {
+			t.Errorf("%s: accepted", name)
+		} else if strings.Contains(err.Error(), "secret-m") {
+			t.Errorf("%s: the error repeats a password", name)
+		}
+	}
+}
