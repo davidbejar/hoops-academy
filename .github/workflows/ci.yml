@@ -33,6 +33,22 @@ jobs:
       - name: Build and verify
         run: ./mvnw -B -ntp verify
 
+  # The tests tagged `keycloak` (AG-01, ADR-0080), which `verify` excludes (root pom.xml): cross-tenant access through a
+  # real Keycloak login (CrossTenantAccessTest, also the local commit hook's check), login hardening, refresh-token
+  # rotation, temporary passwords, security events, token audience of the three Java services. The whole reactor at
+  # `test`, so a tagged test of any module runs and the static gates of `verify` stay the backend job's. The last step
+  # fails when a tagged class has no report or ran nothing: a profile that selects no test would be green.
+  keycloak-it:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-java
+      - name: Keycloak-tagged tests (Testcontainers Keycloak on the runner's Docker)
+        run: ./mvnw -B -ntp test -Pkeycloak-it
+      - name: Every Keycloak-tagged class ran
+        run: python3 -I .github/scripts/keycloak_tests_ran.py
+
   # pdf-service (Rust, ADR-0052): the gates of `just test-rust`, services/pdf-service/scripts/check.sh: rustfmt, clippy
   # (warnings denied), the tests under cargo-llvm-cov with the coverage gate (>= 80 % lines, >= 90 % in the domain crate)
   # and cargo deny (RustSec advisories, licences, bans, sources). The toolchain comes from rust-toolchain.toml through the
