@@ -27,7 +27,7 @@
 #   gh-delete  gh <anything> delete | delete-asset | remove | rm
 #   gh-api-write  gh api with a method other than GET / HEAD, or with fields or --input and no -X GET
 #   gh-merge-admin  gh pr merge --admin (bypasses required checks)
-#   gh-guardrails-label  gh pr | issue edit --add-label guardrails-approved (or a label expanded at run time), gh label create | edit | clone
+#   gh-guardrails-label  gh pr | issue edit --add-label, gh pr | issue create --label | -l with guardrails-approved (or a label expanded at run time), gh label create | edit | clone
 #   pg-copies-remove  scripts/pg-major-move.sh --clean-up --remove (the old volume and the dump, P-14)
 # shellcheck disable=SC1003 # the backslash in '\\' is meant literally
 set -uo pipefail
@@ -224,13 +224,19 @@ ask_git() { # ask_git <literal words>
   esac
 }
 
-adds_approval_label() { # adds_approval_label <literal words>: an --add-label value names guardrails-approved (in any
-  # case, in a comma list) or is expanded at run time, so the label cannot be told (ADR-0080)
-  local w value next=0
+adds_approval_label() { # adds_approval_label <long flag> <short flag or ""> <literal words>: a value of the flag (any
+  # repeat) names guardrails-approved (in any case, in a comma list) or is expanded at run time, so the label cannot be
+  # told (ADR-0080)
+  local long=$1 short=$2 w value next=0
+  shift 2
   for w in "$@"; do
     value=""
     if [ "$next" -eq 1 ]; then value=$w; next=0
-    else case "$w" in --add-label) next=1 ;; --add-label=*) value=${w#--add-label=} ;; esac; fi
+    elif [ "$w" = "$long" ] || { [ -n "$short" ] && [ "$w" = "$short" ]; }; then next=1
+    else
+      case "$w" in "$long"=*) value=${w#"$long"=} ;; esac
+      if [ -n "$short" ]; then case "$w" in "$short"?*) value=${w#"$short"}; value=${value#=} ;; esac; fi
+    fi
     [ -n "$value" ] || continue
     case "$value" in *"$DYN"*) return 0 ;; esac
     case "$(decode "$value" | tr '[:upper:]' '[:lower:]')" in *guardrails-approved*) return 0 ;; esac
@@ -253,7 +259,8 @@ ask_gh() { # ask_gh <words after gh>
     "repo edit" | "repo rename" | "repo archive" | "repo unarchive" | "repo deploy-key" | "secret set" | "variable set" | \
       "workflow enable" | "workflow disable") add_ask gh-repo-settings ;;
     "pr merge") if has_word --admin "$@"; then add_ask gh-merge-admin; fi ;;
-    "pr edit" | "issue edit") if adds_approval_label "$@"; then add_ask gh-guardrails-label; fi ;;
+    "pr edit" | "issue edit") if adds_approval_label --add-label "" "$@"; then add_ask gh-guardrails-label; fi ;;
+    "pr create" | "issue create") if adds_approval_label --label -l "$@"; then add_ask gh-guardrails-label; fi ;;
     "label create" | "label edit" | "label clone") add_ask gh-guardrails-label ;;
     api*)
       skip=0
