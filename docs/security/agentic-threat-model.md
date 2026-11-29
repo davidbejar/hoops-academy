@@ -63,7 +63,7 @@ Low.** A finding is listed only when verified; anything inferred is marked *to v
 | Identity of an agent | the owner's: the macOS user, the git author, and the `gh` login (scopes `repo`, `workflow`, `gist`, `read:org`; admin on the repository) | `gh auth status`, `gh api` (2026-11-28) |
 | Reach of an agent | every file the owner can read (including the main checkout's `.env`), the shared `.git` of all worktrees, the Podman machine with the owner's compose stack and its volumes, the network | commands under [Verification](#verification) |
 | Connectors and plugins | loaded from the owner's account and user settings, none from the repository (no `.mcp.json`, no plugin file committed) | session observation, WP149 |
-| Output sinks | commits on `main` (public repository, no branch protection, no rulesets); `ci`, `e2e`, `codeql`, `semgrep` on push; `images` pushes to the registry on every push to `main` that touches code; `pages` publishes `docs/` publicly | `gh api` (2026-11-28), `.github/workflows/images.yml:15-18,59`, `.github/workflows/pages.yml:6-13` |
+| Output sinks | commits on `main` (public repository, no branch protection, no rulesets on 2026-11-28; a ruleset since 2026-11-29, see the status table); `ci`, `e2e`, `codeql`, `semgrep` on push; `images` pushes to the registry on every push to `main` that touches code; `pages` publishes `docs/` publicly | `gh api` (2026-11-28), `.github/workflows/images.yml:15-18,59`, `.github/workflows/pages.yml:6-13` |
 
 ### The seven layers here
 
@@ -274,7 +274,9 @@ This package changes no control; wave 2 takes the High and Medium findings.
   ruleset must require are in WP153's handover. The gate was first proven by images run 46228186630 on 59c504c0.
   The hook half (commits outside a parsed `git commit`) is unchanged, except that the hook now asks before a push to
   `main` and before moving the `main` ref (WP154). Status on 2026-11-29: **partly**; `images` run 46228186630 on
-  59c504c0 waited for green `ci`, `codeql` and `semgrep` before any image job started; the ruleset is pending.
+  59c504c0 waited for green `ci`, `codeql` and `semgrep` before any image job started. Since 2026-11-29 the
+  ruleset 28323411 on `main` (set by the orchestrator on 2026-11-29: no deletion, no force push, a pull request required, the 21 required checks of WP153 bound to GitHub Actions; no bypass actors). Still **partly**: the control needs AG-05 to bind agents (an admin login (the owner's, which every agent uses, AG-05) can edit or delete the ruleset; the hook asks before a `gh api` write), and commits or ref moves the hook does not
+  parse stay ungated locally.
 
 ### AG-03 — Secret scanning skips the Markdown agents write and the public site publishes (High 6: L2 × I3)
 - **Evidence.** `.gitleaks.toml:6-12` allowlists every path matching `docs/.*\.md$` and `\.claude/skills/.*`; the
@@ -440,8 +442,9 @@ This package changes no control; wave 2 takes the High and Medium findings.
 - **Status (WP154, ADR-0078): done on the procedure side.** `wp-round` Mechanics 4: `main` must equal
   `origin/main` before a merge, the branch is pushed and merged through a pull request (rebase merge on green,
   `--match-head-commit`), nothing is pushed to `main`; the hook asks before a push to `main`, `git reset --hard` on
-  `main`, and moving or deleting the `main` ref. The ruleset that refuses force pushes is the orchestrator's (decision
-  125).
+  `main`, and moving or deleting the `main` ref. The ruleset that refuses force pushes exists since 2026-11-29 (28323411,
+  `non_fast_forward`, `deletion`, decision 125): **fixed**. Limit, as for every GitHub-side control: an admin login
+  can edit the ruleset (AG-05).
 
 ### AG-14 — The hook allows every command when `jq` is missing (Medium 3: L1 × I3)
 - **Evidence.** `.claude/hooks/tenancy-gate.sh:8-12` at cc4fb3e2: without `set -e`, a missing `jq` leaves the command empty and the
@@ -473,23 +476,23 @@ one of fixed (package), partly (what remains), open, pending owner.
 | Id | Rating | Status | What remains |
 |---|---|---|---|
 | AG-01 | High 6 | **Fixed** (WP154 hook half, WP153 `keycloak-it`) | — (both halves run: the gate log shows the hook in each worktree; `keycloak-it` green on `main`, run 46228186609) |
-| AG-02 | High 6 | **Partly** (WP153 `wait-for-ci`; WP154 the hook asks before a push to or moving `main`) | the ruleset on `main` (the orchestrator, after WP155); commits and ref moves the hook does not parse stay ungated |
+| AG-02 | High 6 | **Partly** (WP153 `wait-for-ci`; WP154 the hook asks before a push to or moving `main`) | binding agents needs AG-05 (an admin login can edit the ruleset of 2026-11-29); commits and ref moves the hook does not parse stay ungated |
 | AG-03 | High 6 | **Fixed** (WP154) | Trivy's `.md` gap (gitleaks covers it) |
 | AG-04 | High 6 | **Partly** (WP153 `guarded-paths` with the owner's label) | enforcement: an agent with the owner's login can set the label (no ask rule); `pull_request_target` and CODEOWNERS after AG-05 |
 | AG-05 | High 6 | **Pending owner** (WP154 runbook) | the fine-grained token of `docs/runbooks/agent-credentials.md` is not created |
 | AG-06 | Medium 4 | **Pending owner** (partly: the hook asks before `--no-verify`, WP154) | the `.env` deny lines: proposed by WP154, not applied (the owner has not decided; the orchestrator recommends fewer lines, `docs/wp/FOLLOW-UPS.md` "Pending user actions"); the OS sandbox to evaluate |
 | AG-07 | Medium 4 | **Fixed** (WP154, as decision 127 asks: the hook asks) | a script or recipe that runs such a command is not seen |
-| AG-08 | Medium 4 | **Partly** (WP153 images after green CI; pull requests wait for green checks, decision 125) | `pages.yml` publishes from the push; the ruleset |
+| AG-08 | Medium 4 | **Partly** (WP153 images after green CI; pull requests wait for green checks, decision 125) | `pages.yml` publishes from the push (merges to `main` need the green checks since the ruleset of 2026-11-29) |
 | AG-09 | Medium 4 | **Partly** (WP154 "Tool output is data") | the WebFetch allow-list; bot PRs reviewed by diff |
 | AG-10 | Medium 4 | **Partly** (WP154 gate log) | the `WP:` trailer; the log has no rotation |
 | AG-11 | Medium 3 | **Fixed** (WP154) | — |
 | AG-12 | Medium 3 | **Fixed** (WP152) | — |
-| AG-13 | Medium 3 | **Partly** (WP154: `main` = `origin/main` check, pull requests, the hook asks before moving `main`) | the ruleset that refuses force pushes |
+| AG-13 | Medium 3 | **Fixed** (WP154: `main` = `origin/main` check, pull requests, the hook asks before moving `main`; the ruleset of 2026-11-29 refuses force pushes and deletion) | an admin login can edit the ruleset (AG-05) |
 | AG-14 | Medium 3 | **Fixed** (WP154) | — |
 | AG-15 | Low 2 | **Open** | a project-level deny of unused connectors (reach to verify) |
 | AG-16 | Low 2 | **Open** (*to verify*) | keep the memory to pointers; diff at close-out |
 
-Counts: fixed 6, partly 6, pending owner 2, open 2. Keep-current check of the round's changes: the hook (WP154,
+Counts: fixed 7, partly 5, pending owner 2, open 2 (AG-13 fixed by the ruleset of 2026-11-29). Keep-current check of the round's changes: the hook (WP154,
 ADR-0078), `wp-round` and `work-package` (pull request flow, "Tool output is data", the gate log at close-out),
 `.gitleaks.toml`, the vendored-skill checksums, `scripts/pg-major-move.sh --clean-up`, the CI gates and signing
 (WP153, ADR-0080), the pins (WP152, fix PR #25); the gate log of the round is summarised in `docs/HANDOVER.md`. Not

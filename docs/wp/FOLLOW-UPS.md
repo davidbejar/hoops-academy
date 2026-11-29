@@ -551,7 +551,7 @@ agent-driven build system, and the method ADR with the privacy model refresh and
 orchestrator then reads the findings (`TM-`, `AG-`, new `P-`), shows them to the owner and briefs wave 2: the High
 and Medium findings get a fix, the rest become open items. The docs pass closes.
 
-**All done** except the ruleset on `main` (the orchestrator's step after WP155). Wave 1 (2026-11-28) was pushed to
+**All done**, the ruleset on `main` included (set by the orchestrator after WP155 on 2026-11-29, ruleset 28323411). Wave 1 (2026-11-28) was pushed to
 `main` directly: WP148 (75cc0c08), WP150 (28836b5d), WP149 (f74797a6), then the wave-2 briefs and decisions 125–130
 (3c15e61a), the last direct push (decision 125). From wave 2 on every change landed by pull request and rebase merge,
 in this order (2026-11-28 and 2026-11-29): WP152 (PR #23, head da844937), WP154 (PR #24, 831e7fb9), a fix of the
@@ -569,7 +569,7 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
 | 2 | WP152 | Supply chain: digests, checksums, enforced lock files (TM-04, TM-05, AG-12) | Sonnet · high | Done (PR #23, da844937; ADR-0068 amendment; 27 `bump_pins.py` entries; Maven `-C`, wrapper checksum, `--enforce-lockfile`, Semgrep rulesets by SHA-256; TM-04, TM-05, AG-12 fixed, residuals open) |
 | 2 | WP154 | Agent guardrails: hook follows the worktree and asks before destructive commands; gitleaks, skill checksums, gate log, PR flow (AG-01, AG-03, AG-05..07, AG-09..11, AG-13, AG-14, P-14) | Opus · high | Done (PR #24, 831e7fb9; ADR-0078; hook tests 229/229; AG-03, AG-07, AG-11, AG-14, P-14 fixed, AG-01 hook half; AG-05 runbook, the token pending; AG-06 settings lines proposed, not applied) |
 | 3 | WP153 | CI: Keycloak tests run, guarded paths, images after green CI and signed (AG-01, AG-02, AG-04, AG-08, TM-03, TM-08) | Opus · high | Done (PR #26, 59c504c0; ADR-0080; jobs `keycloak-it` (11 classes, 43 tests) and `guarded-paths`, `wait-for-ci`, keyless cosign and provenance; first signed images from images run 46228186630, green after `wait-for-ci` saw `ci`, `codeql`, `semgrep` green; `cosign verify` and `gh attestation verify` passed for the core image's digest, see HANDOVER) |
-| 4 | WP155 | Docs pass; then the orchestrator sets the ruleset on `main` | Opus · medium | Done (FOLLOW-UPS, HANDOVER, README, conformance, roadmap, architecture, ADR index, the three threat models, drift in `sast-dast.md` and ADR-0036/0037/0043/0045 amendment lines); the ruleset pending |
+| 4 | WP155 | Docs pass; then the orchestrator sets the ruleset on `main` | Opus · medium | Done; the ruleset set on 2026-11-29 (28323411) (FOLLOW-UPS, HANDOVER, README, conformance, roadmap, architecture, ADR index, the three threat models, drift in `sast-dast.md` and ADR-0036/0037/0043/0045 amendment lines); the ruleset pending |
 
 ### Decisions of 2026-11-28, tenth interview (product owner)
 119. **STRIDE model** → WP148: brought up to date in this round: the four boundaries the privacy model already has
@@ -615,8 +615,8 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
   also install pdf-service and finance-service (both on in `values-cloud.yaml`; never applied either).
 - **Eleventh round, the owner's actions and open decisions** (2026-11-29; state as the orchestrator reported it at
   WP155):
-  - **The ruleset on `main`**: pending; the orchestrator sets it after WP155 (decision 125, TM-03, AG-02, AG-13).
-    Required checks, as `gh pr checks` prints them (WP153 handover; GitHub Actions as the source of each): `secrets-scan`,
+  - **The ruleset on `main`**: done, ruleset 28323411 on `main` (set by the orchestrator on 2026-11-29: no deletion, no force push, a pull request required, the 21 required checks of WP153 bound to GitHub Actions; no bypass actors) (decision 125, TM-03, AG-02, AG-13). Limit: an admin login (the owner's, which every agent uses, AG-05) can edit or delete the ruleset; the hook asks before a `gh api` write. Its refusal of a
+    direct push and of a merge with pending checks is to verify (HANDOVER Pending 13). Required checks, as `gh pr checks` prints them (WP153 handover; GitHub Actions as the source of each): `secrets-scan`,
     `backend`, `keycloak-it`, `rust`, `go`, `scripts`, `model-diagrams`, `docs-site`, `flutter`, `web-browser`,
     `helm-chart-tests`, `tofu-check`, `dependency-check`, `trivy-fs`, `zap-baseline` (workflow `ci`); `analyze
     (java-kotlin, manual)`, `analyze (rust, none)`, `analyze (go, manual)` (`codeql`); `semgrep`; `journeys` (`e2e`);
@@ -1236,7 +1236,7 @@ or open item it closed):
   one it cannot tell; **AG-14** no `jq` blocks; **AG-07** destructive commands ask the owner (`ASK_RULES`); **AG-10**
   gate log `claude-gate.log` (partly: no `WP:` trailer); **AG-03 = TM-11** gitleaks without the `docs/` and
   `.claude/skills/` path allow-list; **AG-11** checksums of the vendored skills; **AG-09** (partly) "Tool output is
-  data" in `work-package`; **AG-13** (partly, the ruleset pending) pull request flow in `wp-round`; **P-14** `pg-major-move.sh --clean-up` (ADR-0078). AG-05's runbook written (the token is the
+  data" in `work-package`; **AG-13** pull request flow in `wp-round` (with the ruleset of 2026-11-29); **P-14** `pg-major-move.sh --clean-up` (ADR-0078). AG-05's runbook written (the token is the
   owner's), AG-06's settings lines proposed.
 - WP153 (decisions 122, 125, 129): **AG-01** (CI half) job `keycloak-it`; **AG-02 / AG-08 / TM-03** (CI half)
   `images.yml` waits in `wait-for-ci` for green `ci`, `codeql`, `semgrep`; **TM-08** (signature half) keyless cosign and

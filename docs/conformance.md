@@ -184,8 +184,8 @@ Deferred-v2: S-15, V-02.)
    486/487, core 920/921, game 505/507, athlete 620/620.
    Eleventh round: jobs `keycloak-it` (the Keycloak-tagged tests) and `guarded-paths` (the owner's label for
    guardrail files); `images` waits for green `ci`, `codeql` and `semgrep` and signs and attests every pushed digest
-   (ADR-0080); packages land by pull request (decision 125), the ruleset on `main` is the orchestrator's step after the
-   round. Reds on `main`: `images` on da844937 (a libzstd1 CVE in the distroless base, fix PR #25) and `e2e` on
+   (ADR-0080); packages land by pull request (decision 125), and since 2026-11-29 a ruleset on `main` requires a pull
+   request and the green checks, no force push, no deletion. Reds on `main`: `images` on da844937 (a libzstd1 CVE in the distroless base, fix PR #25) and `e2e` on
    ecadda31 (ZAP 40018 behind the compose export brake, fix PR #27) (`docs/HANDOVER.md`).
 10. **Withdrawn/suspended tenants**: members are blocked at once in core but up to 30 s later in game/athlete (membership
     cache); Keycloak logins themselves stay enabled; both accepted by design on 2026-11-05 (decision 6, ADR-0025: a

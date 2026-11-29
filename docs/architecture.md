@@ -458,7 +458,8 @@ Statement-by-statement evidence: [`conformance.md`](conformance.md).
   AG-01..16), likelihood × impact ratings and attack chains; a change of a boundary, service, data store or agent
   guardrail updates its model. Fixed this round: serving pods without the migrator password and egress policies
   (ADR-0079), supply-chain pins, agent guardrails in the Claude Code hook with a gate log (ADR-0078), CI gates and
-  signed images (ADR-0080). Open: the ruleset on `main`, deploy by digest, the agent token, the Low findings.
+  signed images (ADR-0080). A ruleset on `main` requires a pull request and the green checks (2026-11-29). Open: deploy by digest, the agent
+  token, the Low findings.
 - Privacy (LINDDUN, WP112, `security/privacy-threat-model.md`): P-01..P-13, P-01..P-05 to be closed before real
   academies (erasure and export, retention, outbox history, health audit, privacy notice); P-07, P-10 (finance),
   P-11 and P-12 mitigated in part by the eighth round; P-14 (a major move's copies, fixed by WP154's
