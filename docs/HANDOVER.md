@@ -135,7 +135,10 @@ project, not a commercial product (ADR-0025).
     at 05:29:43Z after polling `ci` as pending, and the six image jobs started at 05:29:47Z or later; each ran
     `image-publish`'s step "Sign the pushed digest (cosign, keyless)" and finished green. The independent signature
     check on a pushed digest (`cosign verify`, `gh attestation verify`; commands in `docs/runbooks/release.md` section
-    3): result added by the orchestrator at merge.
+    3): run by the orchestrator on 2026-11-29 for `core-service@sha256:45e084f0…e7d2` only. `cosign verify` (v3.1.4
+    from its image, identity `images.yml@refs/heads/main`): claims, transparency log entry and certificate verified.
+    `gh attestation verify` (`--signer-workflow` `images.yml`, `--source-ref refs/heads/main`): exit 0, one SLSA
+    provenance attestation, source commit 59c504c0. The other five images were not verified one by one.
 - **Gate log** (AG-10, ADR-0078; `claude-gate.log` in the git common directory, written since the WP154 hook went live
   on 2026-11-28; 52 lines through 2026-11-29T05:15Z, read by WP155). The `push` lines record that the role check ran,
   not that a push happened: a commit whose message mentions a push gets both gates.
