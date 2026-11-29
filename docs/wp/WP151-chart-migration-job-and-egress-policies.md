@@ -95,8 +95,11 @@ Decision 122 of 2026-11-28: the Medium findings are fixed in this round. ADR-007
   - `deploy/helm/tests/run.sh`: ALL CHART TESTS PASSED, 272 ok (kubeconform and gitleaks included).
   - `just test-go`: gofmt, tidy, golangci-lint 0 issues, 15 packages ok, coverage 88.71 % module / 98.84 % domain,
     govulncheck 0 affecting.
-  - Maven not run: no Java or Quarkus configuration changed (the Quarkus side is chart-only, proven by the jar runs
-    above and on kind).
+  - Maven not run: no Java or Quarkus configuration changed (`git diff --name-only $(git merge-base main HEAD)..HEAD --
+    libs services` lists only `services/finance-service`); the Quarkus side is chart-only, proven by the jar runs above
+    and on kind.
+  - `just test-hooks`: all passed (Python 140 OK, 1 skipped; the `*.test.sh` suites); `helm package deploy/helm/hoops`
+    ok (CI's no-symlink step).
   - `just isolation-check` by hand in the worktree: 6 Java + 4 Go passed (twice: after the first Go change and at the
     end); `just db-role-check`: 13 + 2 passed (twice). The commit hook also ran the isolation check on the
     worktree for every commit after the first wave-2 hook change.
@@ -120,6 +123,21 @@ Decision 122 of 2026-11-28: the Medium findings are fixed in this round. ADR-007
     time; with a build beside it (load 30+) 15 minutes are not enough (ADR-0076 holds).
   - Real environments: a real SMTP relay, a platform collector or a managed database needs an `egress.extra` rule
     (documented in release.md); the cloud VM uses Mailpit and the chart's collector, so its render needs nothing.
+- **Not run / not proven**
+  - Not run: `up.sh --deploy --eso`, Tilt, the cloud install, and an upgrade from chart 0.15.0 (only fresh `--deploy`
+    installs). The upgrade rolls the four services, and Keycloak and pdf-service once (chart label in their pod
+    template; Keycloak is `Recreate`).
+  - Allowed peers: on kind only the database was probed as an allowed target. core → game / athlete / pdf-service /
+    Mailpit and Keycloak → Mailpit are rendered and chart-tested; the smoke's other sections (tokens, events, the pdf
+    render from a core-labelled probe pod) passed with the policies on, but core's own calls to game/athlete usage,
+    pdf-service and SMTP were not exercised.
+  - The smoke sections were written after the chart change, not red first; the chart and Go tests were red first.
+  - The cloud render keeps Kubernetes' 600 s progress deadline; run 2 shows a fresh node can need longer (not a
+    regression: before this package the services crash-looped on the database the same way).
+  - Threat model: only the TM-01 and TM-02 rows were edited; the rows and chains that still describe the old state
+    (lines 97, 102, 104, 171, 221-222, 242 of `threat-model.md`) are for the docs pass.
+  - `finance-service migrate` logs nothing while it waits and reports "database not reachable within 10m0s" also when
+    the password is refused; the next step is one log line per failed attempt with the error class.
 - **Only on GitHub**: CI's `ci` job runs `deploy/helm/tests/run.sh` and the Go gate; `e2e` runs on the compose stack,
   which this package leaves unchanged, so no GitHub job deploys the chart: the init containers and egress policies are
   proven on kind only (above).

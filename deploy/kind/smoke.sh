@@ -378,6 +378,7 @@ egress_probe='for t in "$@"; do curl -s -o /dev/null --connect-timeout 5 -m 8 "h
 for spec in core-service:hoops-db-rw:keycloak-db-rw game-service:hoops-db-rw:keycloak-db-rw \
     athlete-service:hoops-db-rw:keycloak-db-rw keycloak:keycloak-db-rw:hoops-db-rw web:hoops-db-rw:keycloak-db-rw; do
   IFS=: read -r d listed unlisted <<<"$spec"
+  kubectl "${CTX[@]}" get deployment "$d" >/dev/null 2>&1 || continue   # not deployed (a partial release, Tilt)
   pod=$(kubectl "${CTX[@]}" get pods -l "app.kubernetes.io/name=$d" --field-selector=status.phase=Running \
     -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
   [ -n "$pod" ] || { bad "egress: no running pod of $d"; continue; }

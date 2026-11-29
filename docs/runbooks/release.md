@@ -266,12 +266,14 @@ core; Keycloak: `keycloak-db`, `mailhog`). Anything outside the namespace needs 
 (`keycloak.networkPolicy.egress.extra`), else the connection times out: a real SMTP relay for core and Keycloak (also
 set `smtp: null` in `targets` when Mailpit is gone), a platform collector (`global.observability.otlpEndpoint`), a
 managed database. Example: `--set-json 'core.networkPolicy.egress.extra=[{"to":[{"ipBlock":{"cidr":"192.0.2.10/32"}}],"ports":[{"port":587,"protocol":"TCP"}]}]'`.
-Upgrading from 0.15.0 rolls the four services (pod spec) and Keycloak's policy changes in place. Check:
+Upgrading from 0.15.0 rolls the four services (pod spec), and Keycloak and pdf-service once (their chart label in the
+pod template; Keycloak is `Recreate`, so logins pause while it restarts). Check:
 `deploy/kind/smoke.sh` sections "migrations" and "egress".
 
 Order that matters: Secrets -> CNPG clusters -> Keycloak -> services (each migrates as `*_migrator` in its init
 container `migrate`, then serves) -> web.
-Services restart a few times on first install until `hoops-db-rw` is ready; they converge by themselves (WP18).
+On a first install the services wait in `Init` until `hoops-db-rw` answers (their migration retries for about 10
+minutes) and then start; on kind a new node pulls the PostgreSQL image after the others, which took 9 minutes (WP151).
 Database migrations are forward-only; roll back by deploying a compatible previous image or restoring (`backup-restore.md`).
 Run `deploy/kind/smoke.sh core game athlete` (or the equivalent checks) after every deploy; on kind,
 `deploy/kind/ratelimit-check.sh` proves the edge rate limits (it leaves this client limited for up to a minute).
