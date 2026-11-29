@@ -65,3 +65,9 @@ visible in review and does not silently last for ever.
 - The API scan writes junk data into the stack it scans: run it only on a disposable stack (CI) or tell the people
   sharing a local one.
 - Every action stays pinned to a commit SHA (WP50), the Semgrep and ZAP images to a digest.
+
+## Amendment 2026-11-29 (WP155): the languages the SAST gates cover
+Decision 1 names CodeQL and Semgrep for Java only. Since the eighth round CodeQL also analyses Rust (build mode
+`none`) and Go (`manual`) with `security-extended` (`.github/workflows/codeql.yml` matrix, ADR-0052, ADR-0055), and
+Semgrep runs `p/rust` and `p/golang` beside `p/java` and `p/owasp-top-ten`, fetched against the SHA-256 in
+`.semgrep/registry-rules.txt` since WP152 (ADR-0068 amendment). The gates and the acceptance rules are unchanged.

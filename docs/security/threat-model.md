@@ -1,14 +1,17 @@
 # Threat model — Hoops Academy (STRIDE per trust boundary)
 
-Version 2026-11-28 (WP148, decisions 119 and 120; first written in WP17, edge updated for the Gateway API in WP36 /
-ADR-0031). Scope: the tree of `main` at cc4fb3e2: five services (core, game, athlete in Quarkus; `pdf-service` in Rust;
+Version 2026-11-29: status after the eleventh round's fixes (WP151 to WP154, the docs pass WP155; see
+[Status after the eleventh round](#status-after-the-eleventh-round-2026-11-29-wp155)). Written 2026-11-28 (WP148,
+decisions 119 and 120; first written in WP17, edge updated for the Gateway API in WP36 / ADR-0031). Scope: the tree of `main` at cc4fb3e2: five services (core, game, athlete in Quarkus; `pdf-service` in Rust;
 `finance-service` in Go), `libs/common-quarkus`, `libs/contracts`, the Flutter Web PWA, the Keycloak realm `academy`,
 PostgreSQL 19 with RLS (ADR-0073), Redpanda (ADR-0036), the OpenTelemetry collector and the LGTM backend (ADR-0046),
 the compose stack, the Helm chart (Envoy Gateway, CloudNativePG) for kind and the cloud, the OpenTofu module, and the
 build and supply chain of the product. Companion documents: [`privacy-threat-model.md`](privacy-threat-model.md)
 (LINDDUN, same boundary numbers), [`review-2026-11.md`](review-2026-11.md) (findings F-xx / SD-xx),
-[`asvs-checklist.md`](asvs-checklist.md) (controls with evidence), and `agentic-threat-model.md` (WP149: the AI agents
-that build the product). The method is recorded in ADR-0077 (WP150).
+[`asvs-checklist.md`](asvs-checklist.md) (controls with evidence), and [`agentic-threat-model.md`](agentic-threat-model.md) (WP149: the AI agents
+that build the product). The method is recorded in [ADR-0077](../adr/0077-threat-modelling-methods.md) (WP150). A
+`file:line` refers to the tree at cc4fb3e2 unless the row was rewritten after the eleventh round's fixes (those rows
+cite what they changed, mostly by file or name).
 
 **Method.** STRIDE (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of
 privilege), one table per trust boundary; from PASTA a likelihood-and-impact rating and a few attack chains (decision
@@ -24,7 +27,12 @@ on 127.0.0.1 (`infra/compose/compose.yaml`) and kind maps its Gateway to 127.0.0
 (`gh repo view --json visibility` → `PUBLIC`), its CI and the images on ghcr.io. So runtime threats are L1. The build
 threats (§11) are live today, but each needs an upstream compromise (an official image, a registry, a release) or the
 owner's credentials: rare events, so they are L1 too; a first incident of that kind would make them L2 and the
-Medium ones High. Impact is judged as if a real academy's data (children, health, money) were in it. "Accepted" marks a residual a decision or ADR accepts; "—" means no residual.
+Medium ones High. Impact is judged as if a real academy's data (children, health, money) were in it. This is
+[ADR-0077](../adr/0077-threat-modelling-methods.md)'s reading ("likelihood is judged for the project as it is exposed
+today; impact as if a real academy's data were in it"), and this model follows it without deviation. The privacy model
+reads "exposed" as who can reach a store or path today; the agentic model reads it for the agents' own daily actions,
+where no attacker is needed, so the same fact can rate higher there (AG-02 High against TM-03 Medium, AG-03 High
+against TM-11 Low). "Accepted" marks a residual a decision or ADR accepts; "—" means no residual.
 
 ## Assets
 | Asset | Why it matters |
@@ -43,7 +51,7 @@ Anonymous internet user; authenticated member (ADMIN, COACH, ASSISTANT_COACH, PA
 another tenant; platform `super_admin`; a compromised service pod (with the credentials it holds); any other pod of
 the namespace; an operator with `kubectl` or a port-forward; a person with physical access to a shared device; a
 compromised dependency, base image or GitHub Action; the owner's GitHub account (the only collaborator); the AI coding
-agents that write, test and commit the code (modelled in `agentic-threat-model.md`, WP149, not here).
+agents that write, test and commit the code (modelled in [`agentic-threat-model.md`](agentic-threat-model.md), WP149, not here).
 
 ## Data-flow overview
 ```
@@ -94,14 +102,14 @@ GitHub (public repo) ──Actions──▶ ghcr.io images ──▶ chart (kind
 | T | Forged tenant id in internal calls | Internal endpoints bind `TenantScope.runAs(tenantId)` → RLS (e.g. game `UsageResource:39`); the authz context comes from core's DB, never from the caller | — | — |
 | I | Over-sharing in authz/roster responses | DTOs limited to ids, roles, team ids, display names; the roster carries birth date and gender (P-10) | Since ADR-0037 / ADR-0066 game and athlete read the roster and the authz context from their replica by default with events on (`GAME_ROSTER_SOURCE`, `values.yaml:345`); `/internal` stays the `rest` fallback | Low (L1×I1) |
 | D | core outage cascades | 30 s cache (`hoops.core.cache-ttl`), timeouts, 503 `UPSTREAM_UNAVAILABLE` Problems (`common-quarkus` `UpstreamUnavailableException`); readiness stays UP with a `core: unreachable` indicator; in replica mode game and athlete do not call core per request | — | — |
-| E | Compromised game pod reads core data | NetworkPolicy of the Quarkus services: Envoy Gateway namespace + every pod of the namespace (`charts/hoops-service/templates/networkpolicy.yaml:15-19`); `service` role reaches `/internal` only | A compromised pod can query any tenant's authz via `/internal` (by design); no egress policy on core, game, athlete (TM-02) | Low (L1×I2) |
+| E | Compromised game pod reads core data | NetworkPolicy of the Quarkus services: Envoy Gateway namespace + every pod of the namespace (`charts/hoops-service/templates/networkpolicy.yaml:15-19`); `service` role reaches `/internal` only | A compromised pod can query any tenant's authz via `/internal` (by design). Egress is limited since WP151 (TM-02 fixed): DNS and each service's list (`hoops-lib.networkPolicy`, ADR-0079) | Low (L1×I2) |
 
 ## 4. Services ↔ PostgreSQL
 | STRIDE | Threat | Mitigations (evidence) | Residual | Rating |
 |---|---|---|---|---|
-| S | Connecting as owner/superuser | App roles are NON-owner, NOBYPASSRLS (`infra/db/init/01_roles_schemas.sql`; CNPG managed roles `superuser: false`, `bypassrls: false`, `enableSuperuserAccess: false`, `charts/databases/templates/hoops-db.yaml:26,48-55`); `just db-role-check` | Every serving pod also holds its schema's **migrator** password (Flyway / the Go runner migrate at start-up: `CORE_MIGRATOR_PASSWORD` etc. as pod env, `values.yaml:320,356,380`; finance `migratorSecret`, `charts/finance-service/values.yaml:18`); the migrator owns the tables and may turn RLS off or delete audit rows (TM-01) | Medium (L1×I3) |
+| S | Connecting as owner/superuser | App roles are NON-owner, NOBYPASSRLS (`infra/db/init/01_roles_schemas.sql`; CNPG managed roles `superuser: false`, `bypassrls: false`, `enableSuperuserAccess: false`, `charts/databases/templates/hoops-db.yaml:26,48-55`); `just db-role-check` | Until WP151 every serving pod also held its schema's **migrator** password (the owner of the tables: RLS off, audit rows deleted). Since WP151 (TM-01 fixed, ADR-0079) only the init container `migrate` reads the `hoops-db-*-migrator` Secret; the service container has its app role only (`deploy/helm/tests/run.sh` "migrations apart from the serving container", `deploy/kind/smoke.sh` "migrations"). Left: a reader of Secrets in the namespace (RBAC) still gets the password; compose keeps migrating at start (developer stack) | see TM-01 |
 | T | Cross-tenant writes | `ENABLE`+`FORCE` RLS on every tenant table with `WITH CHECK` on `app.current_tenant()` (`app.enable_tenant_rls`, `01_roles_schemas.sql:39-46`); tenant bound per transaction with `set_config('app.tenant_id', ?, true)` (`TenantTransactions:22`; finance `persistence/tx.go`); `RlsSchemaMetaTest` / `GenericRlsIsolationTest` in every Quarkus service, finance `rls_test.go` (`TestNoTenantReadsOrChangesAnotherTenantsRows`) | Native SQL relies on RLS alone (ADR-0006); an injected statement could call `set_config` itself, so parameterised SQL is the only guard against that (ArchUnit: native SQL only in `*Repository`; Semgrep repo rules; finance pgx `$n`) | Low (L1×I2) |
-| T | Rewriting history | `core.audit_event` and `finance.audit_event` append-only triggers; `core_platform` insert-only (`AuditEventRlsTest`) | Migrators can delete (retention, P-02), and serving pods hold them (TM-01) | see TM-01 |
+| T | Rewriting history | `core.audit_event` and `finance.audit_event` append-only triggers; `core_platform` insert-only (`AuditEventRlsTest`) | Migrators can delete (retention, P-02); since WP151 only the `migrate` init container holds the migrator password (TM-01 fixed) | see TM-01 |
 | R | — | Audit trail as above | — | — |
 | I | Reading other tenants / SQL injection | RLS; JPQL / parameterised SQL only; `app.current_tenant()` raises when unset (`01_roles_schemas.sql:27-32`) | The databases' NetworkPolicy admits every pod of the namespace (`charts/databases/templates/networkpolicy.yaml:15-16`), so passwords are the only layer; no `sslmode` set by the clients (TLS use **to verify**) (TM-09) | Low (L1×I2) |
 | D | Connection exhaustion | Role `connectionLimit` (CNPG, `hoops-db.yaml:55`), pool sizes | core's roster print holds a DB transaction open during the pdf-service call (`PrintTeamRoster.print` is `@Transactional`, up to the 5 s read timeout) (TM-12) | Low (L1×I1) |
@@ -137,7 +145,7 @@ mode the membership comes from `person_ref` (`ReplicaAuthzResolver` in game and 
 | T | A consumer login, or a pod holding one, writes forged roster events | Prefixed ACLs: `core-service` produce on `core.`; game, athlete, finance consume on `core.` and their own groups only (`values.yaml:144-147`, `files/redpanda-bootstrap.sh`) | Proven by the rendered ConfigMap only (`deploy/helm/tests/run.sh`); no test tries a produce with a consumer login (**to verify** on kind) | Low (L1×I2) |
 | T | Forged or malformed events reach a replica | JSON Schema 2020-12 from the contracts (`additionalProperties: false`); the key must equal `<tenantId>:<aggregateId>` of the envelope, a tenant event's aggregate must be its tenant (`CoreEventDecoder:84-107`; finance `decode.go`); invalid records parked (`CoreRosterConsumerTest.aRecordWhoseKeyNamesAnotherTenantIsParkedAndNeverApplied`); `applied_event` makes apply idempotent; upserts only when `occurred_at <= excluded.occurred_at` (`JdbcRosterReplicaRepository:213`) | The checks prove self-consistency, not origin: whoever holds core's SCRAM login can write any tenant's roster and so grant roles in the replicas (no signature; accepted, core is the source of truth and its login sits in core's pod); a far-future `occurredAt` would freeze a row | Low (L1×I2) |
 | T | Kafka traffic read or altered on the pod network | — | `SASL_PLAINTEXT` (`hoops-lib` `_env.tpl:9`; finance supports no TLS): names, birth dates, gender and `sub` cross the pod network in clear | Accepted (ADR-0036 §7) |
-| R | Evidence of rejected events removed | Parked records logged at WARN (`ReplicaConsumer.park`) and stored in `parked_event` | game and athlete app roles may `DELETE` parked rows (game `V6__replica_housekeeping.sql:66`) although ADR-0037 §4 says insert only (finance revokes it) | Low (L1×I1) |
+| R | Evidence of rejected events removed | Parked records logged at WARN (`ReplicaConsumer.park`) and stored in `parked_event` | game and athlete app roles may `DELETE` parked rows (game `V6__replica_housekeeping.sql:66`, athlete `V9__replica_housekeeping.sql:67`), as ADR-0037's WP82 amendment decided for the retention job, which deletes only rows an operator marked inspected; the grant itself does not limit which rows (finance revokes it) | Low (L1×I1) |
 | I | Personal data kept in the broker | Topics per aggregate, compacted, tombstones 7 days (`values.yaml:152-156`); finance drops birth date and gender on decode (P-10) | `retention.ms=-1`: the latest state per person stays until a removal that no use case emits (P-01) | Low (L1×I2) |
 | D | A poison record stops a consumer | Contract violations are parked, not retried | A record that passes the schema but fails mapping stops the channel (`failure-strategy=fail`, `CoreEventDecoderTest.anyOtherMapperFailureIsABugAndIsNotParked`): replicas go stale (needs a core bug) | Low (L1×I1) |
 | E | A replica grants more than core | The same membership rule in common (`MembershipRule`, ADR-0066); finance reads only ACTIVE tenants and active members (`persistence/stores.go`) | A removed member keeps access until the event is applied (seconds; longer while a consumer is down) | Low (L1×I1) |
@@ -168,25 +176,26 @@ mode the membership comes from `person_ref` (`ReplicaAuthzResolver` in game and 
 | S | Forged or foreign token | golang-jwt with RS256 only, issuer, expiry required, leeway 0, audience `finance-service`, non-empty `sub` (`internal/adapters/in/oidc/verifier.go:86-101`); only `web` carries that audience (realm) | No `azp` check (no other client has the audience) | Low (L1×I1) |
 | T | Cross-tenant reads or writes | `X-Tenant-Id` required; membership from finance's own replica, active member of an ACTIVE tenant, else 404 (`rest/handler.go`, `application/finance.go`); `finance_app` non-owner, NOBYPASSRLS, FORCE RLS on every tenant table, tenant bound per transaction (`persistence/tx.go`); `TestCrossTenantAccessThroughTheAPIIsRefused`, `rls_test.go` | — | — |
 | T | Tampered amounts, CSV injection | Amounts 1..10^11 minor units (`domain/money.go`), ISO currency; pgx `$n` parameters; CSV formula guard (`export/csv.go`, `TestTheFormulaGuardPrefixesDangerousTextButNotNumbers`) | — | — |
-| R | A treasurer denies a waiver or a voided payment | Every write audited in `finance.audit_event`, append-only trigger except for `finance_migrator` (`db/migration/V4__audit_event.sql`) | The serving process holds the migrator password (TM-01) | see TM-01 |
+| R | A treasurer denies a waiver or a voided payment | Every write audited in `finance.audit_event`, append-only trigger except for `finance_migrator` (`db/migration/V4__audit_event.sql`) | The serving process held the migrator password until WP151; now only the init container that runs `finance-service migrate` does (TM-01 fixed, `FINANCE_MIGRATE_AT_START=false` in the chart) | see TM-01 |
 | I | A role sees more than decision 96 allows | ADMIN manages; a current COACH of the team reads status only; PARENT linked and PLAYER self read their dues; ASSISTANT_COACH nothing (`domain/access.go`); `TestRoleMatrixOfDuesPaymentsAndTheReads`, `TestRoleMatrixOfSettingsAndFeePlans`, `TestRoleMatrixOfExpensesBalanceAndExports`; responses `no-store`, `nosniff`, CSP `default-src 'none'` (`handler.go`) | The coach learns which families are behind (by design, P-12) | Accepted (decision 96) |
 | D | Flooding | Body ≤ 64 KiB, paging 1..200, server timeouts (`cmd/finance-service/main.go:100-105`); exports rate-limited at the Gateway (`charts/finance-service/values.yaml:44-45`) and in nginx (`nginx.conf:113-116`), 10,000 rows | No general rate limit on `/api/finance/**` (as for the other APIs) | Low (L1×I1) |
 | E | A member acts as ADMIN | Writes, lists and exports behind `asAdmin` (`application/finance.go`); distroless `static-debian13:nonroot` by digest, `USER 65532`; `gosec` in golangci-lint, `govulncheck` (`scripts/check.sh`) | — | — |
 
 ## 11. Build and supply chain of the product
 The AI agents that write and commit the code are an actor here; their own threats (prompt injection, tool misuse,
-permissions of the sessions) are modelled in `agentic-threat-model.md` (WP149). Repository settings were read on
-2026-11-28 with `gh api repos/davidbejar/hoops-academy/...` (output quoted in the rows).
+permissions of the sessions) are modelled in [`agentic-threat-model.md`](agentic-threat-model.md) (WP149). Repository settings were read on
+2026-11-28 with `gh api repos/davidbejar/hoops-academy/...` (output quoted in the rows); the rows rewritten on
+2026-11-29 (WP155) rest on the merged workflows and the WP153 handover, not on a new `gh api` read.
 
 | STRIDE | Threat | Mitigations (evidence) | Residual | Rating |
 |---|---|---|---|---|
-| S | Someone pushes to `main` as the owner, or merges unreviewed code | One collaborator (`.../collaborators`); gitleaks and the tenancy hook run locally (`.pre-commit-config.yaml`, `.claude/settings.json` → `.claude/hooks/tenancy-gate.sh`) | `main` has no protection and no ruleset (`.../branches/main/protection` → `Branch not protected`, `.../rulesets` → `[]`); `images.yml` builds and pushes to ghcr.io on every push to `main` that touches service, library, web or image paths, without waiting for `ci`, `codeql` or `semgrep` (`.github/workflows/images.yml:15-19,59`; repository variable `IMAGE_REGISTRY` = `ghcr.io/davidbejar/hoops-academy`, `.../actions/variables`) (TM-03) | Medium (L1×I3) |
-| T | A hijacked GitHub Action runs in CI | Every third-party `uses:` is a 40-character SHA (`grep -rhn "uses:" .github \| grep -vE "@[0-9a-f]{40}\|uses: \./"` prints nothing); top-level `permissions: contents: read` in every workflow; write scopes per job only (`packages: write` in `images.yml`, `pages`/`id-token` in `pages.yml`, `security-events` in CodeQL and Semgrep, `contents`/`pull-requests` in `bump-pins.yml`); no `pull_request_target` or `workflow_run`; fork PRs of first-time contributors need approval (`.../actions/permissions/fork-pr-contributor-approval` → `first_time_contributors`); Dependabot with a 7-day cooldown (SD-07) | `allowed_actions: all`, `sha_pinning_required: false` (`.../actions/permissions`); checkouts in the `packages: write` jobs keep the persisted token (only `bump-pins`, `codeql`, `semgrep` set `persist-credentials: false`) | Low (L1×I2) |
+| S | Someone pushes to `main` as the owner, or merges unreviewed code | One collaborator (`.../collaborators`); gitleaks and the tenancy hook run locally (`.pre-commit-config.yaml`, `.claude/settings.json` → `.claude/hooks/tenancy-gate.sh`) | `main` had no protection and no ruleset on 2026-11-28 (`.../branches/main/protection` → `Branch not protected`, `.../rulesets` → `[]`); the ruleset with required checks is pending (the orchestrator's step after WP155, decision 125). Since WP153 `images.yml` builds and pushes only after its `wait-for-ci` job saw the commit's `ci`, `codeql` and `semgrep` runs on `main` green (ADR-0080; first proven by images run 46228186630). Packages land by pull request with green checks (decision 125), but the owner's login (which every agent uses, AG-05) can still push to `main` until the ruleset exists (TM-03, partly fixed) | Medium (L1×I3) |
+| T | A hijacked GitHub Action runs in CI | Every third-party `uses:` is a 40-character SHA (`grep -rhn "uses:" .github \| grep -vE "@[0-9a-f]{40}\|uses: \./"` prints nothing); top-level `permissions: contents: read` in every workflow; write scopes per job only (`packages: write`, `id-token: write` and `attestations: write` in the four image jobs of `images.yml` since WP153, `actions: read` in its `wait-for-ci`, `pages`/`id-token` in `pages.yml`, `pull-requests: read` in `guarded-paths.yml`, `security-events` in CodeQL and Semgrep, `contents`/`pull-requests` in `bump-pins.yml`); no `pull_request_target` or `workflow_run` trigger; fork PRs of first-time contributors need approval (`.../actions/permissions/fork-pr-contributor-approval` → `first_time_contributors`); Dependabot with a 7-day cooldown (SD-07) | `allowed_actions: all`, `sha_pinning_required: false` (`.../actions/permissions`); checkouts in the `packages: write` jobs keep the persisted token (only `bump-pins`, `codeql`, `semgrep`, `guarded-paths` and `images`' `wait-for-ci` set `persist-credentials: false`); since WP153 a hijacked action in an image job also holds the job's OIDC token, so it could sign or attest an image it built under the workflow's identity | Low (L1×I2) |
 | T | A compromised dependency (Maven, Cargo, Go modules, pub) | Lock files committed (`Cargo.lock` + `--locked`, `go.sum` + `go mod verify`, `pubspec.lock`); `cargo deny` (crates.io only, `yanked = "deny"`), `govulncheck`, OWASP dependency-check `failBuildOnCVSS 7` (`pom.xml:298-304`), Trivy fs, CodeQL (java, rust, go) and Semgrep gating; Dependabot for all six ecosystems with a cooldown; the Maven wrapper checks the distribution (`distributionSha256Sum`), Maven fails on a checksum mismatch (`.mvn/maven.config`: `-C`), every `flutter pub get` carries `--enforce-lockfile`, Semgrep registry rulesets are fetched against pinned SHA-256 (`.semgrep/registry-rules.txt`) (TM-05, WP152) | `-C` checks what is downloaded: artifacts already in a local repository are not re-verified; a Semgrep ruleset that changes upstream stops the `semgrep` job until the weekly bump PR; generated Dart client packages have no lock file (`gen-api.sh`) | Medium (L1×I3) |
 | T | A tampered base image, tool or platform install | Runtime bases of the five services pinned by digest, distroless, non-root (`service.Containerfile:20`, `pdf.Containerfile:14`, `finance.Containerfile:15`); CI tools checked by SHA-256 (`ci.yml`, `setup-*` actions); Reloader, kind node, Redpanda, collector, LGTM, Jaeger by digest (ADR-0068, `deploy/lib/platform.sh`); k3s by SHA-256 (`infra/tofu/main.tf`); since WP152 also by digest, tracked by `scripts/bump_pins.py`: the Maven builder, nginx-unprivileged, the cirruslabs Flutter image, Trivy, Keycloak, the CNPG database image, Redis, Mailpit; Flutter installed from its archive against a SHA-256 (`setup-flutter`); the CNPG operator manifest from its release tag, checked against a pinned SHA-256 before it is applied (TM-04) | `apk upgrade` and the nginx.org package in `web.Containerfile` fetch signed packages at build time (the Trivy gate catches a fixable HIGH/CRITICAL, the base cannot be pinned without them while it lags); Envoy Gateway and ESO charts by version only; the dev/test images in `BY_TAG` (`scripts/tests/test_supply_chain_pins.py`) | Medium (L1×I3) |
-| T | An image on ghcr.io is replaced after the build | Images tagged with the 40-character commit SHA (`image-publish/action.yml:83-84`, `deploy/cloud/install.sh`); Trivy fails on fixable HIGH/CRITICAL; CycloneDX SBOMs attached as ORAS referrers (ADR-0043) | No signature or provenance (no cosign or attestation anywhere); the chart deploys by tag, not digest (`hoops-lib` `_helpers.tpl:25`) (TM-08) | Medium (L1×I3) |
+| T | An image on ghcr.io is replaced after the build | Images tagged with the 40-character commit SHA (`image-publish/action.yml:83-84`, `deploy/cloud/install.sh`); Trivy fails on fixable HIGH/CRITICAL; CycloneDX SBOMs attached as ORAS referrers (ADR-0043) | Since WP153 every pushed digest is signed with keyless cosign (identity `.github/workflows/images.yml@refs/heads/main`) and carries a SLSA provenance attestation (ADR-0080; verify commands in `docs/runbooks/release.md`). Left: the chart deploys by tag, not digest (`hoops-lib` `_helpers.tpl`), and nothing verifies the signature before a deploy (decision 129); the SBOM referrers are unsigned (TM-08, partly fixed) | Medium (L1×I3) |
 | R | A change cannot be traced to a reviewed commit | Conventional Commits; `Co-Authored-By` lines name the model | No signed-commit requirement; no CODEOWNERS; no `SECURITY.md` for reporters of a vulnerability in a public repository (TM-13) | Low (L1×I1) |
-| I | A secret is committed | gitleaks pre-commit (`v8.30.0`) and in CI over the full history (`ci.yml:18-25`); GitHub secret scanning and push protection on (`gh api repos/davidbejar/hoops-academy` → `secret_scanning_push_protection: enabled`); placeholders only in `.env.example` | `.gitleaks.toml:9-11` allow-lists every `docs/**/*.md` and `.claude/skills/**`, the files agents write most (TM-11); GitHub's non-provider patterns are off | Low (L1×I2) |
+| I | A secret is committed | gitleaks pre-commit (`v8.30.0`) and in CI over the full history (`ci.yml:18-25`); GitHub secret scanning and push protection on (`gh api repos/davidbejar/hoops-academy` → `secret_scanning_push_protection: enabled`); placeholders only in `.env.example` | Until WP154 `.gitleaks.toml` allow-listed every `docs/**/*.md` and `.claude/skills/**` (TM-11, fixed: only `.env.example` and the `change-me-` regex remain, `scripts/tests/test_agent_guardrails.py` keeps it so); GitHub's non-provider patterns are off; Trivy's secret scan skips `.md` (gitleaks covers it) | Low (L1×I2) |
 | I | The OpenTofu state leaks cloud credentials | State encrypted (pbkdf2 + AES-GCM, `enforced = true`, `infra/tofu/versions.tf:17-35`), passphrase `sensitive`, ≥ 16 characters; `*.tfstate*`, `*.tfvars` git-ignored; Alibaba keys from env only; provider lock file committed | State is local (no backend): its only copy is the owner's disk | Low (L1×I1) |
 | D | CI or the registry is unavailable | Concurrency groups cancel superseded PR runs | — | — |
 | E | A workflow token does more than its job | Default workflow permissions `read` (`.../actions/permissions/workflow`); `bump-pins.yml` opens a PR, never pushes to `main` | `can_approve_pull_request_reviews: true` (needed by `bump-pins`) lets a workflow approve PRs; `bump-pins` fetches the ESO CRDs without a checksum inside its `contents: write` job (`deploy/helm/tests/schemas/update-eso.sh:15`) | Low (L1×I2) |
@@ -218,13 +227,16 @@ step where nothing stands today.
 5. Try to reach a third academy: broken by membership (404) and RLS.
 
    A variant without a person: an RCE in any service pod (§3 E) reads its schema's migrator password from the pod's
-   environment (TM-01), connects as the table owner, turns `FORCE ROW LEVEL SECURITY` off and reads every academy of
-   that schema; egress to the internet is open for core, game and athlete (TM-02). Only the absence of a known RCE
-   stands before the first step (dependency gates, §11).
+   environment, connects as the table owner, turns `FORCE ROW LEVEL SECURITY` off and reads every academy of that
+   schema. **Broken since WP151**: the service container holds only its app role's password (TM-01), and its egress is
+   limited to its list (TM-02), so the data cannot leave for the internet directly. What is left: the app role under
+   RLS (one academy per transaction, but the process may bind any tenant id), and a reader of Secrets in the
+   namespace. Only the absence of a known RCE stands before the first step (dependency gates, §11).
 
 **C. One secret → every login (credentials).**
 1. Obtain core's client secret: from a leaked `.env` (git-ignored; gitleaks, push protection), from a docs page
-   (**no control**: gitleaks skips `docs/**/*.md`, TM-11), or from core's pod environment.
+   (gitleaks scans `docs/` and the skills since WP154, TM-11 fixed; Pages publishes `docs/`), or from core's pod
+   environment.
 2. Get a token with `manage-users` and reset any login's password through the Admin API (§2 I). **No control** inside
    Keycloak (the role is realm-wide); the path needs a foothold in the cluster (Keycloak's NetworkPolicy, admin paths
    blocked at the edge).
@@ -234,17 +246,24 @@ step where nothing stands today.
 
 **D. A poisoned build → every academy (supply chain).**
 1. Get code onto `main`: a hijacked dependency release (7-day cooldown, lock files, CVE gates), a floating base image
-   or tool (TM-04, TM-05), or a push with the owner's credentials. **No control** on `main` itself: no branch
-   protection or required checks (TM-03).
-2. `images.yml` builds the image of every changed service and pushes it to ghcr.io (the registry variable is set)
-   without waiting for the security workflows (TM-03). Trivy blocks known CVEs only.
-3. A deployment pulls the image by tag (TM-08). **No control**: no signature or digest is checked.
-4. The image runs with the service's app and migrator passwords, its broker login and client secret (TM-01): every
-   academy's data in its schema.
+   or tool (since WP152 pinned by digest or checksum, TM-04, TM-05), or a push with the owner's credentials. Pull
+   requests wait for green checks (decision 125), but **no control** on `main` itself until the ruleset exists
+   (pending, TM-03); every agent holds the owner's login (AG-05).
+2. `images.yml` builds the image of every changed service and pushes it to ghcr.io only after `ci`, `codeql` and
+   `semgrep` are green for that commit (WP153), and signs and attests it. A poisoned commit that passes those gates
+   is still built, signed and pushed: the signature proves the workflow built it, not that the code is good. Trivy
+   blocks known CVEs only.
+3. A deployment pulls the image by tag (TM-08). **No control**: nothing checks the signature or a digest before a
+   deploy (decision 129), although both now exist to check.
+4. The image runs with the service's app password, its broker login and client secret: every academy's data in its
+   schema under RLS. Since WP151 the migrator password is only in the init container, which runs the same image
+   (TM-01): a poisoned image still migrates as the table owner.
 
 ## Findings
-Only what was verified on this branch; an item that needs a live check says "to verify". Nothing was fixed (wave 2
-fixes High and Medium). Ratings as defined at the top. Each finding says whether it is **new** or already **tracked**
+Only what was verified on this branch; an item that needs a live check says "to verify". WP148 fixed nothing; the
+eleventh round's wave 2 fixed or partly fixed the Medium findings and TM-11 (WP151 to WP154), and the status of each
+is at the start of its Finding cell (checked against `main` at 59c504c0 by WP155). Ratings as defined at the top; a
+fixed finding keeps the rating it had when found. Each finding says whether it is **new** or already **tracked**
 (where); `docs/wp/FOLLOW-UPS.md` and the ADRs were searched for each.
 
 | ID | Rating | Finding | Evidence | Proposed fix (work item) |
@@ -259,12 +278,16 @@ fixes High and Medium). Ratings as defined at the top. Each finding says whether
 | TM-08 | Medium (L1×I3) | **Partly fixed in WP153 (2026-11-29, ADR-0080): signature and provenance; deploying by digest open (decision 129).** **Tracked, open** (ADR-0043: "No signed attestation ... left open"; `docs/runbooks/release.md`). Images are neither signed nor attested, and the chart deploys by tag | `grep -rn "cosign\|attest\|slsa" .github deploy scripts` prints nothing; `charts/hoops-lib/templates/_helpers.tpl:25` (`repository:tag`) | Keyless cosign signing and an SBOM / provenance attestation in `images.yml` (`id-token: write`); `install.sh` resolves and deploys by digest and verifies the signature. **Done:** every pushed digest is signed with keyless cosign (`ghcr.io/sigstore/cosign/cosign` by digest, a `bump_pins.py` entry; identity `.github/workflows/images.yml@refs/heads/main`, public Rekor log) and gets a SLSA build provenance attestation (`actions/attest`) in the attestation store; `id-token: write` and `attestations: write` in the four image jobs only (`scripts/tests/test_ci_gates.py`); verify commands in `docs/runbooks/release.md`. **Residual:** the chart deploys by tag and nothing verifies the signature before a deploy; the SBOM referrers are unsigned; proven only by the first push to `main` after the merge |
 | TM-09 | Low (L1×I2) | **New.** Postgres accepts connections from every pod of the namespace, and no client sets `sslmode`; whether connections use TLS is to verify | `charts/databases/templates/networkpolicy.yaml:15-16` (`podSelector: {}`); `values.yaml:297` (`jdbc:postgresql://hoops-db-rw:5432/hoops`); `charts/finance-service/values.yaml:16` | Admit only the service pods and the operator; `sslmode=verify-full` with the CNPG CA once checked on kind |
 | TM-10 | Low (L1×I2) | **New** (the log content joins P-07). Logs skip the collector's id stripping, and Grafana gives every anonymous viewer edit (Explore) rights | `templates/observability.yaml:111-119` (logs pipeline without `attributes/strip-ids`), `:401-405` (`GF_AUTH_ANONYMOUS_ENABLED`, `GF_USERS_VIEWERS_CAN_EDIT=true`) | Decide which log attributes are needed (joins P-07); `GF_USERS_VIEWERS_CAN_EDIT=false` unless Explore is needed; state in ADR-0046 that Grafana is dev only |
-| TM-11 | Low (L1×I2) | **New.** gitleaks skips every Markdown file under `docs/` and every skill file | `.gitleaks.toml:9-11` | Drop the blanket allow-list; allow the few known fake values by regex or fingerprint (`.gitleaksignore`) |
+| TM-11 | Low (L1×I2) | **Fixed in WP154 (2026-11-29, ADR-0078; the same as AG-03).** Was new. gitleaks skipped every Markdown file under `docs/` and every skill file | Before: `.gitleaks.toml:9-11` at cc4fb3e2. Now: `.gitleaks.toml` allow-lists only `.env.example` and the `change-me-` regex; `scripts/tests/test_agent_guardrails.py` fails when a path allow-list covers `docs/` or `.claude/`; a scan of the tree and the history without the old entries found nothing (WP154 handover) | Done: the blanket allow-list dropped; a real false positive gets a fingerprint in `.gitleaksignore` |
 | TM-12 | Low (L1×I1) | **New.** pdf-service has no render timeout or queue bound, and core holds a DB transaction open during the call | `services/pdf-service/crates/adapters/src/http.rs:44` (semaphore, no timeout); core `PrintTeamRoster.print` (`@Transactional` around `printer.print`) | A render timeout and a bounded wait (503 when full) in pdf-service; core gathers the roster in one transaction, calls pdf-service outside it, audits in a second |
 | TM-13 | Low (L1×I1) | **New.** No `SECURITY.md`, CODEOWNERS or signed-commit requirement in a public repository | `find . -path ./.venv-docs -prune -o \( -name SECURITY.md -o -name CODEOWNERS \) -print` prints nothing | A `SECURITY.md` with a private reporting channel (GitHub private vulnerability reporting); CODEOWNERS when a second maintainer joins |
 | TM-14 | Low (L1×I1), to verify | **New.** A client-chosen `X-Forwarded-For` may become the IP in Keycloak's events behind the Gateway | `charts/keycloak/templates/keycloak.yaml:62` (`KC_PROXY_HEADERS=xforwarded`); `templates/gateway.yaml:105-107` (only `X-Forwarded-Host/-Port` removed) | On kind, sign in with a forged `X-Forwarded-For` and read the event; if it shows, set the client IP at the Gateway (`clientIPDetection`) and overwrite the header |
 
-**Counts:** High 0 · Medium 7 · Low 7 (14 findings, one of them to verify; TM-07 is an accepted decision listed to revisit). Referred to and not issued again: F-08,
+**Counts:** High 0 · Medium 7 · Low 7 (14 findings, one of them to verify; TM-07 is an accepted decision listed to revisit).
+**Status on 2026-11-29 (WP155):** fixed 5 (TM-01, TM-02, TM-04, TM-05, TM-11; residuals in their rows), partly fixed 2
+(TM-03: the ruleset pending; TM-08: deploying by digest and a signature check open), open 6 (TM-06, TM-09, TM-10,
+TM-12, TM-13, TM-14 to verify; decision 129, `docs/wp/FOLLOW-UPS.md` "Security"), accepted 1 (TM-07, decision 128).
+Referred to and not issued again: F-08,
 F-11, F-22, F-24 (review), P-01, P-02, P-04, P-07, P-10, P-12 (privacy model).
 
 **To verify** (not rated): that a consumer's SCRAM login is refused a produce on `core.*` on kind (§7); whether the
@@ -272,11 +295,26 @@ JSON Schema error messages, logged and stored as the parked reason, ever quote a
 k3s enforce NetworkPolicy (every NetworkPolicy row assumes it); whether a ghcr.io tag of the images can be overwritten
 by a later workflow run (§11); Envoy's edge-span attributes (client address, user agent) in traces (§8).
 
+## Status after the eleventh round (2026-11-29, WP155)
+The keep-current check of ADR-0077 against the round's merged changes (WP151 to WP154 and fix PRs #25 and #27, `main`
+at 59c504c0):
+
+| Where | Change |
+|---|---|
+| §3 E, §4 S, §4 T, §10 R, chain B | TM-01 and TM-02 fixed (WP151, ADR-0079): the migrator password only in the `migrate` init container; egress lists for core, game, athlete and Keycloak |
+| §11 S, chain D | TM-03 partly fixed (WP153, ADR-0080): images wait for green `ci`, `codeql`, `semgrep`; pull requests (decision 125); the ruleset pending |
+| §11 T (Actions) | `id-token: write` and `attestations: write` in the four image jobs, `actions: read` in `wait-for-ci`; workflow `guarded-paths` (`pull-requests: read`) |
+| §11 T (dependencies, base images) | TM-04, TM-05 fixed with residuals (WP152, ADR-0068 amendment); the distroless cc and static digests moved and tracked by `bump_pins.py` (fix PR #25, after CVE-2026-124851 made `images` red) |
+| §11 T (image replaced) | TM-08 partly fixed (WP153): signed and attested; deploy by digest and a signature check open (decision 129) |
+| §11 I, chain C | TM-11 fixed (WP154): gitleaks scans `docs/` and the skills |
+| §1 (edge) | Fix PR #27: the compose nginx answers its own 429 with the deny pages' security headers; ZAP 40018 on core's two audit exports accepted until 2027-05-29 (the export brake's 429 differential). Whether the Envoy Gateway's own 429 carries the headers is **to verify** |
+| Not changed by the round | §1, §2, §5 to §9 (no product code changed; the Keycloak NetworkPolicy's ingress unchanged by WP151); the Low findings TM-06, TM-09, TM-10, TM-12, TM-13, TM-14; the "to verify" list |
+
 ## Out of scope / assumptions
 TLS certificates in production (the Gateway's HTTPS listener uses a Secret created outside the chart; kind and the
 cloud script create a self-signed one); backup encryption; Keycloak server hardening beyond the realm export; DDoS
 beyond per-IP rate limits; email deliverability (SPF/DKIM); the AI agents that build the product
-(`agentic-threat-model.md`); personal-data threats (LINDDUN, [`privacy-threat-model.md`](privacy-threat-model.md)).
+([`agentic-threat-model.md`](agentic-threat-model.md)); personal-data threats (LINDDUN, [`privacy-threat-model.md`](privacy-threat-model.md)).
 
 ## Verification
 Looked up on branch `wp148-stride-threat-model-refresh` (base cc4fb3e2) on 2026-11-28: compose

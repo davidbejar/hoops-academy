@@ -112,3 +112,8 @@ Node; Secrets never in git or in rendered manifests; tenant isolation must not d
   inside the cluster network; SCRAM per service gives the same identity for the ACLs.
 - **Delete retention (time based)**: simpler, but a replica could no longer be rebuilt from the topic once events age
   out; compaction keeps the latest state per key.
+
+## Amendment 2026-11-29 (WP155): four broker users
+§7 names three SCRAM users; since the eighth round there are four: `finance-service` consumes `core.*` with its own
+group prefix like game and athlete (`deploy/helm/hoops/values.yaml` `events.users`, Secret
+`hoops-redpanda-finance-service`; ADR-0055). The decision is unchanged.
