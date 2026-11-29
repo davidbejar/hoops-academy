@@ -109,21 +109,33 @@ docs/                 guides, runbooks, architecture, ADRs, security, work packa
 | Decisions | [`docs/adr/`](docs/adr/README.md) (index) |
 | Domain rules and models | [`docs/domain/`](docs/domain): authz matrix, glossary, norms; generated ER and class diagrams per service: [core](docs/domain/core-model.md), [game](docs/domain/game-model.md), [athlete](docs/domain/athlete-model.md) (`just diagrams`); the finance model in [ADR-0056](docs/adr/0056-finance-domain-model.md) |
 | Runbooks | [`docs/runbooks/`](docs/runbooks): [local stack](docs/runbooks/local-stack.md), [onboard tenant](docs/runbooks/onboard-tenant.md), [rotate secrets](docs/runbooks/rotate-secrets.md), [backup/restore (design)](docs/runbooks/backup-restore.md), [release](docs/runbooks/release.md), [kind](docs/runbooks/kind.md), [cloud (not yet applied)](docs/runbooks/cloud.md), [e2e](docs/runbooks/e2e.md), [events](docs/runbooks/events.md), [observability](docs/runbooks/observability.md), [troubleshooting](docs/runbooks/troubleshooting.md), [documentation site](docs/runbooks/docs-site.md) (all of `docs/` with search at <https://davidbejar.github.io/hoops-academy/>, or `just docs-serve` locally; ADR-0057) |
-| Security | [`docs/security/`](docs/security): [review](docs/security/review-2026-11.md), [threat model](docs/security/threat-model.md), [ASVS checklist](docs/security/asvs-checklist.md), [SAST/DAST](docs/security/sast-dast.md), [privacy threat model (LINDDUN)](docs/security/privacy-threat-model.md); quality: [mutation testing](docs/quality/mutation.md), [PMD / CPD gate](docs/quality/pmd.md) |
-| Roadmap, plan and open items | [`docs/roadmap.md`](docs/roadmap.md), [`docs/wp/FOLLOW-UPS.md`](docs/wp/FOLLOW-UPS.md) (plans of 2026-11-05, the four rounds of 2026-11-06/07, the sixth round of 2026-11-10, the seventh of 2026-11-14, the eighth of 2026-11-15/16, the ninth of 2026-11-23/24 and the tenth of 2026-11-24/25), [`docs/HANDOVER.md`](docs/HANDOVER.md) (current state) |
+| Security | [`docs/security/`](docs/security): [review](docs/security/review-2026-11.md), [threat model](docs/security/threat-model.md), [ASVS checklist](docs/security/asvs-checklist.md), [SAST/DAST](docs/security/sast-dast.md), [privacy threat model (LINDDUN)](docs/security/privacy-threat-model.md), [agentic threat model (MAESTRO, the build system)](docs/security/agentic-threat-model.md), method [ADR-0077](docs/adr/0077-threat-modelling-methods.md); quality: [mutation testing](docs/quality/mutation.md), [PMD / CPD gate](docs/quality/pmd.md) |
+| Roadmap, plan and open items | [`docs/roadmap.md`](docs/roadmap.md), [`docs/wp/FOLLOW-UPS.md`](docs/wp/FOLLOW-UPS.md) (plans of 2026-11-05, the four rounds of 2026-11-06/07, the sixth round of 2026-11-10, the seventh of 2026-11-14, the eighth of 2026-11-15/16, the ninth of 2026-11-23/24, the tenth of 2026-11-24/25 and the eleventh of 2026-11-28/29), [`docs/HANDOVER.md`](docs/HANDOVER.md) (current state) |
 | Agent conventions | [`CLAUDE.md`](CLAUDE.md) |
 
 ## Project status
-Hoops Academy is a learning project, not a commercial product (ADR-0025). Work packages **WP0–WP147 are done** (no
-WP79), with handovers in `docs/wp/` (the tenth round, WP142–WP147, on 2026-11-24 and 2026-11-25). As the last
-handovers report: Maven `verify` runs **3,794 tests** (the sum of the module counts of WP146's `just test`; 32 of them,
-the e2e journey steps, skipped without a running stack), `just test-rust` **105 tests**, `just test-go` **174**
-top-level tests (WP143), all with their coverage gates; `flutter test` **1,958 tests** (WP141); the e2e journey (38
-tests) was green on the owner's compose stack after the WP144 merge, on PostgreSQL 19.0; the CI `e2e` workflow runs it on
+Hoops Academy is a learning project, not a commercial product (ADR-0025). Work packages **WP0–WP155 are done** (no
+WP79), with handovers in `docs/wp/` (the eleventh round, WP148–WP155, on 2026-11-28 and 2026-11-29). As the last
+handovers report: Maven `verify` runs **3,794 tests** (WP152's fresh run; 32 of them, the e2e journey steps, skipped
+without a running stack), and the CI job `keycloak-it` the 43 Keycloak-tagged tests in 11 classes (WP153); `just
+test-rust` **105 tests**, `just test-go` **174** top-level tests (WP143), all with their coverage gates; `flutter
+test` **1,958 tests** (WP152); the e2e journey (38 tests) was green on the owner's compose stack after the WP144
+merge, on PostgreSQL 19.0; the CI `e2e` workflow runs it on
 every push, with a browser login round trip and ZAP API scans of core, game, athlete and finance. Contract versions:
 core 3.7.0, game 2.4.0, athlete 3.0.0, common 1.1.1, pdf 1.0.0, finance 1.1.0; roster event schemas in
 `libs/contracts/events`.
 
+- **Eleventh round**: no product change; threat modelling and hardening. The STRIDE model covers the system as built
+  with ratings and attack chains ([`threat-model.md`](docs/security/threat-model.md)), a MAESTRO model covers the
+  agent-driven build system ([`agentic-threat-model.md`](docs/security/agentic-threat-model.md)), the privacy model
+  covers pdf-service and finance-service as built ([`privacy-threat-model.md`](docs/security/privacy-threat-model.md));
+  the method and the keep-current rule are ADR-0077. Its High and Medium findings were fixed: serving pods without the
+  migrator password and egress policies for core, game, athlete and Keycloak (chart 0.16.0, ADR-0079); digests,
+  checksums and enforced lock files for what builds and runs (ADR-0068 amendment); the Claude Code hook gates the
+  worktree a commit acts on, asks the owner before destructive commands and logs its decisions, gitleaks scans the
+  docs (ADR-0078); CI runs the Keycloak tests, a `guarded-paths` check needs the owner's label for guardrail files,
+  images wait for green CI and are signed with keyless cosign and attested (ADR-0080). Packages land by pull request;
+  the ruleset on `main`, the agent token and deploying by digest are open.
 - **Tenth round**: PostgreSQL 19.0 everywhere (compose, the test harnesses, CloudNativePG on kind), one minor pinned
   and bumped by `scripts/bump-pins.sh`, a compose volume per major and `scripts/pg-major-move.sh` to move a stack
   (ADR-0073); the services report their SQL as spans of the request, never with a bound value (ADR-0074); no trigram
@@ -183,16 +195,19 @@ core 3.7.0, game 2.4.0, athlete 3.0.0, common 1.1.1, pdf 1.0.0, finance 1.1.0; r
   password blocklist and optional OTP (ADR-0038); Keycloak login events and one structured event per authorization
   failure in the services (ADR-0043).
 - **Supply chain**: a validated CycloneDX SBOM per image, attached to the pushed image as an OCI referrer (ADR-0043);
-  GitHub Actions pinned to commit SHAs, Dependabot with a 7-day cooldown, and a weekly `bump-pins` PR for image
-  digests, chart tags and kind pins.
-- **Kubernetes**: the Helm chart (0.15.0, with sub-charts for pdf-service and finance-service built from the library
+  since the eleventh round each pushed image is signed (keyless cosign) and carries a SLSA provenance attestation
+  (ADR-0080); images, tools and installs pinned by digest or checksum, Maven with strict checksums, `pub get
+  --enforce-lockfile` (ADR-0068 amendment); GitHub Actions pinned to commit SHAs, Dependabot with a 7-day cooldown,
+  and a weekly `bump-pins` PR for image digests, checksums, chart tags and kind pins.
+- **Kubernetes**: the Helm chart (0.16.0, with sub-charts for pdf-service and finance-service built from the library
   chart `hoops-lib`) uses Gateway API with Envoy Gateway v1.10.0 (ADR-0031) and global rate limits through
   Redis with an ACL (ADR-0033), renders the broker behind `events.enabled` (with `global.events.enabled`), can take its
   Secrets from the External Secrets Operator and roll the pods on a rotation with Stakater Reloader
   (`global.reloader.enabled`, ADR-0012 amendments), and ships traces and logs through an OpenTelemetry collector
   (`global.observability.enabled`, ADR-0046) to one Grafana LGTM pod on kind; with events on, game, athlete and
-  finance read their replicas; core's mail goes to Mailpit on kind; proven on kind with `smoke.sh` (57 checks on
-  0.15.0, WP139; `tilt ci` last on 0.9.0).
+  finance read their replicas; core's mail goes to Mailpit on kind; since 0.16.0 the services migrate in an init
+  container and core, game, athlete and Keycloak have egress policies (ADR-0079); proven on kind with `smoke.sh` (68
+  checks on 0.16.0, WP151; `tilt ci` last on 0.9.0).
 - **Quality**: mutation testing (PIT and a Dart tool for the web rule code) runs on demand and monthly against
   baselines equal to the scores (common 486/487, core 920/921, game 505/507, athlete 620/620 after WP137, web 100 %;
   `docs/quality/mutation.md`; not yet for Rust and Go); PMD and CPD gate maintainability in `verify`, Clippy (pedantic)

@@ -4,7 +4,7 @@ Sources: `wp/FOLLOW-UPS.md`, the WP handovers, `security/review-2026-11.md`, `PL
 ordered by date; there are no committed dates. IDs F-nn refer to the security review. "Seam" means the extension point
 already exists in v1. The plans of 2026-11-05 (`wp/FOLLOW-UPS.md`, WP26–WP37) and of 2026-11-06/07 (WP38–WP42, third
 round WP43–WP51, fourth round WP52–WP71, fifth round WP72–WP90) of 2026-11-10 (sixth round WP91–WP103), of 2026-11-14 (seventh round WP104–WP110) of 2026-11-15/16 (eighth round
-WP111–WP125) of 2026-11-23/24 (ninth round WP126–WP140, from an audit for duplication and inefficiencies) and of 2026-11-24/25 (tenth round WP142–WP147: PostgreSQL 19 and four items beside it) are done (JDK 25 merged on 2026-11-15); the items they closed are no longer listed here. Hoops Academy is a learning project, not commercial (yet) (ADR-0025): the "if it goes commercial"
+WP111–WP125) of 2026-11-23/24 (ninth round WP126–WP140, from an audit for duplication and inefficiencies) of 2026-11-24/25 (tenth round WP142–WP147: PostgreSQL 19 and four items beside it) and of 2026-11-28/29 (eleventh round WP148–WP155: threat models and hardening) are done (JDK 25 merged on 2026-11-15); the items they closed are no longer listed here. Hoops Academy is a learning project, not commercial (yet) (ADR-0025): the "if it goes commercial"
 items below are deliberately not planned.
 
 ## Product and billing
@@ -93,9 +93,20 @@ service worker exists since WP14b.)
   structured authorization-failure events (ASVS 16.3.1, 16.3.2), a CycloneDX SBOM per image (WP85, ADR-0043); an
   OpenTelemetry collector for traces and logs (16.4.3; WP86, ADR-0046); nginx's double Referrer-Policy on `/auth/` gone
   (WP84).
+- **Done in the eleventh round:** the three threat models current ([STRIDE](security/threat-model.md),
+  [privacy](security/privacy-threat-model.md), and the build system in [MAESTRO](security/agentic-threat-model.md);
+  method ADR-0077) and their High and Medium findings fixed: migrations apart from the serving container and egress
+  policies (ADR-0079), digests and checksums (ADR-0068 amendment), agent guardrails (ADR-0078), the Keycloak tests in
+  CI, a guarded-paths check, images after green CI, signed and attested (ADR-0080).
+- **Threat-model follow-ups** (`wp/FOLLOW-UPS.md` "Security"): the ruleset on `main` (the orchestrator), deploy by
+  digest with a signature check before a deploy (TM-08's chart half), signed SBOMs, a fine-grained token for agent
+  sessions (AG-05, the owner) and then CODEOWNERS and `guarded-paths` on `pull_request_target`; the Low findings TM-06
+  (HTTP listener, no redirect or HSTS), TM-09 (Postgres open to the namespace, `sslmode`), TM-10 (logs without id
+  stripping, Grafana viewers can edit), TM-12 (pdf-service render timeout), TM-13 (`SECURITY.md`), TM-14 (Keycloak's
+  client IP, to verify), AG-15, AG-16, P-15; TM-07 (required OTP) is accepted until real academies (decision 128).
 - **ASVS gaps.** Breached-password check (6.2.12; not now, decision 60), OTP only optional (6.3.3). Smaller: the
-  master realm keeps Keycloak's default CSP; Keycloak's log is not shipped over OTLP; the SBOMs are not signed
-  (attestation); the ZAP API scan runs as the super admin, not as an academy member.
+  master realm keeps Keycloak's default CSP; Keycloak's log is not shipped over OTLP; the SBOMs are not signed (the
+  images are, since ADR-0080); the ZAP API scan runs as the super admin, not as an academy member.
 - **Pins.** Image digests, chart image tags and kind pins are bumped by a weekly PR (WP89); GitHub Actions are pinned to
   commit SHAs and Dependabot waits 7 days for a release (WP50, WP84). Drop the guava pin once the Quarkus BOM ships
   >= 33.7.2 (3.40.1.2 still manages 33.6.0-jre). The Java images are on distroless Java 25 since WP114 (ADR-0054),
@@ -173,10 +184,12 @@ leads: `domain/norms.md`.
   (Mailpit on kind, an optional `hoops-smtp` Secret for a real server; ESO has no `hoops-smtp` entry by default).
 - **Release.** `ci` and `e2e` are green on GitHub since 2026-11-02 (`images` too, apart from the krb5 findings of
   2026-11-14 to WP114; since the eighth round also for pdf-service and finance-service) (NVD key valid, images pushed to ghcr.io per
-  commit, each with its SBOM since WP85), `codeql` and `semgrep` since WP83; Dependabot opens weekly grouped update PRs
+  commit, each with its SBOM since WP85, signed and attested since WP153 after green `ci`, `codeql` and `semgrep`),
+  `codeql` and `semgrep` since WP83; Dependabot opens weekly grouped update PRs
   (Maven, pub, GitHub Actions pinned to SHAs) and `bump-pins` a weekly PR for base images, chart image tags and kind
   pins (WP89). Since WP133 superseded pull request runs are cancelled (never a run on `main`), each gate runs once and
-  set-up and image publishing are composite actions (ADR-0065). No release has been cut yet (no git tag): follow
+  set-up and image publishing are composite actions (ADR-0065). Since the eleventh round packages land by pull
+  request with a rebase merge (decision 125); CI runs the Keycloak tests (`keycloak-it`) and `guarded-paths`. No release has been cut yet (no git tag): follow
   `runbooks/release.md`.
 - Scale: the usage snapshot job and the eligibility sweep iterate tenants sequentially (fine for tens of tenants); snapshots
   are never pruned.

@@ -62,6 +62,16 @@ kind, the fresh bootstrap from the one role list proven on the owner's stack), a
 without bound values (ADR-0074), measured that a trigram index cannot serve the exercise and item search under RLS and
 built none (ADR-0075), hardened kind's probes for a busy VM (ADR-0076; a fresh install beside a build still misses
 helm's 15 minutes on the 2-vCPU VM, S-04) and runs every shell test in CI. No feature changed.
+The reconciliation after the eleventh round (WP148–WP154, 2026-11-28/29) changed no status (55 / 7 / 5 / 0 / 2). The
+round brought the threat models up to date ([STRIDE](security/threat-model.md), a new
+[MAESTRO model of the build system](security/agentic-threat-model.md), the [privacy model](security/privacy-threat-model.md)
+for pdf-service and finance-service as built; method [ADR-0077](adr/0077-threat-modelling-methods.md)) and fixed
+their High and Medium findings: migrations in an init container and egress policies (chart 0.16.0,
+[ADR-0079](adr/0079-migrations-in-an-init-container-and-egress-policies.md); S-04 stays Partial, proven on kind
+only), digests, checksums and enforced lock files (ADR-0068 amendment), agent guardrails in the Claude Code hook
+([ADR-0078](adr/0078-agent-guardrails-enforced.md)), and CI gates with signed images
+([ADR-0080](adr/0080-ci-gates-and-signed-images.md); S-09: the Keycloak-tagged tests now run in CI). No feature
+changed; S-50 (agents per task) is unchanged, now under the pull request flow of decision 125.
 The reconciliation after the ninth round (WP126–WP139, 2026-11-23/24) changed no status (55 / 7 / 5 / 0 / 2). The round
 came from a read-only audit for duplication and inefficiencies and changed structure, not features: the roster replica
 pipeline and the membership rule are written once in common-quarkus (ADR-0062, ADR-0066; V-01, S-17), the shared
@@ -172,6 +182,11 @@ Deferred-v2: S-15, V-02.)
    round's own changes (Semgrep, model diagrams, the chart test, a date-dependent athlete test) and from Maven Central
    download failures, each followed by a fix or a green next run (`docs/HANDOVER.md`). Mutation after WP137: common
    486/487, core 920/921, game 505/507, athlete 620/620.
+   Eleventh round: jobs `keycloak-it` (the Keycloak-tagged tests) and `guarded-paths` (the owner's label for
+   guardrail files); `images` waits for green `ci`, `codeql` and `semgrep` and signs and attests every pushed digest
+   (ADR-0080); packages land by pull request (decision 125), the ruleset on `main` is the orchestrator's step after the
+   round. Reds on `main`: `images` on da844937 (a libzstd1 CVE in the distroless base, fix PR #25) and `e2e` on
+   ecadda31 (ZAP 40018 behind the compose export brake, fix PR #27) (`docs/HANDOVER.md`).
 10. **Withdrawn/suspended tenants**: members are blocked at once in core but up to 30 s later in game/athlete (membership
     cache); Keycloak logins themselves stay enabled; both accepted by design on 2026-11-05 (decision 6, ADR-0025: a
     login may belong to other academies); no purge job (R-15).
@@ -295,7 +310,12 @@ reason; none is a silent gap.
 | One login, several academies | an invite of an e-mail that already signs in links that login without asking its owner and reveals that it exists (F-11, accepted by design); logins stay enabled when an academy is suspended or withdrawn | ADR-0025 |
 
 ## Verification baseline
-- **Backend**: tenth round, WP146 (2026-11-24/25, `just test` in its worktree, Maven offline, on PostgreSQL 19.0):
+- **Backend**: eleventh round, WP152 (2026-11-29, `./mvnw -B -ntp -T 1C verify -Dquarkus.http.test-port=0` with
+  strict checksums): **3,794 tests** (common-quarkus 585, contracts 346, core 1,267, game 530, athlete 1,028, e2e 38
+  with 32 skipped), 0 failures; WP153 (2026-11-29): `./mvnw test -Pkeycloak-it` 43 tests in 11 classes, 0 failures,
+  and `just test` exit 0 (**Go** 88.68 % / 98.84 % domain, govulncheck clean; **Rust 105 tests**, 95.72 % / 99.80 %
+  domain).
+  Tenth round, WP146 (2026-11-24/25, `just test` in its worktree, Maven offline, on PostgreSQL 19.0):
   contracts 346, common-quarkus 585, core 1267, game 530, athlete 1028, e2e 38 (32 skipped) = **3,794 tests** (sum of
   the counts WP146 reports), 0 failures, the gates met; **Go** 15 packages ok, 88.68 % / 98.84 % domain, govulncheck
   clean (174 top-level tests counted by WP143); **Rust 105 tests** (95.72 % / 99.80 % domain).
@@ -341,7 +361,10 @@ reason; none is a silent gap.
   moved with the replica pipeline, the membership rule and the shared plumbing; `quality/mutation.md`). Before: common
   337/338, core 932/933 (WP116), game 555/557 (WP117), athlete 690/690 (all four on JDK 25 in WP109); Dart tool: every manifest file at 100 %, 494 mutants (2026-11-15); none for Rust and Go;
   baselines 99 / 99 / 99 / 100 and web 100 (`quality/mutation.md`).
-- **Charts**: chart 0.15.0 (library chart `hoops-lib` 0.1.0, sub-chart versions unchanged): `deploy/helm/tests/run.sh`
+- **Charts**: chart 0.16.0 (`hoops-lib` 0.2.0, `hoops-service` 0.10.0, `keycloak` 0.7.0, `pdf-service` 0.3.0,
+  `finance-service` 0.3.0): `deploy/helm/tests/run.sh` ALL CHART TESTS PASSED, 272 ok (WP151); on kind `smoke.sh` 68
+  checks on a fresh install (WP151; the migrations' init containers and the egress policies). Before: chart 0.15.0
+  (library chart `hoops-lib` 0.1.0, sub-chart versions unchanged): `deploy/helm/tests/run.sh`
   ALL CHART TESTS PASSED, kubeconform 397/397 (WP139); snapshots other than kind stored as differences, 1.69 → 0.37 MB
   (WP136); on kind `smoke.sh` 57 checks (WP139). Before: chart 0.13.0 (`hoops-service` 0.9.0, `pdf-service` 0.2.0, `finance-service` 0.2.0, `keycloak` 0.6.0):
   ALL CHART TESTS PASSED, 231 checks, kubeconform 397 resources (WP120); on kind `smoke.sh` 52 ok on 0.11.0 (WP111),
