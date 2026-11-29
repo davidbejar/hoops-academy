@@ -782,6 +782,11 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
   - **`guarded-paths` to `pull_request_target`** once it is on `main` (the base branch's copy judges; itself a
     guarded change) and **CODEOWNERS** with the owner's required review once agents have their own credential (AG-04,
     AG-05, decision 126).
+  - **The label ask rule's gaps** (2026-11-29): `gh-guardrails-label` reads command text, so `gh pr create --label
+    guardrails-approved`, `gh issue create --label …`, label flags in a variable (`gh pr edit 30 $FLAGS`) or through
+    `xargs`, and a script do not ask. Reasoned, not run: `gh pr create --label` adds the label after creating the pull
+    request, so GitHub would send a `labeled` event with the owner's login as sender, which `guarded-paths` accepts
+    (`.github/scripts/guarded_paths.py` `decide`). Closing it is a guarded change (the hook) for the owner to approve.
   - **The gate log has no rotation** (`claude-gate.log` in the git common directory, one line per gated or asked
     command, never committed).
   - **AG-10's `WP:` commit trailer** and **AG-09's WebFetch allow-list and bot-PR review by diff**: not built.

@@ -63,7 +63,8 @@ a registry login (TM-08).
 - What `guarded-paths` stops: a guardrail or instruction change that reaches `main` unnoticed, by mistake or in a
   package that should not have touched those paths; once the ruleset requires it, an agent cannot merge such a change by
   a green CI alone. What it does not stop, while agents use the owner's login (AG-05): an agent that sets the label
-  itself (the event's sender is then the owner's login) — the WP154 hook does not ask before `gh pr edit --add-label`;
+  itself (the event's sender is then the owner's login) — the WP154 hook does not ask before `gh pr edit --add-label` (since 2026-11-29 it asks, rule `gh-guardrails-label`,
+  ADR-0078 amendment; it reads command text only);
   and, because `pull_request` runs the pull request's own copy of the workflow and script, a pull request that rewrites
   the check it is judged by (that rewrite is a guarded change, but the rewritten check passes it). It is a tripwire that
   makes these changes visible; it becomes a control with a separate agent credential (decision 126) and, then, either
