@@ -8,7 +8,7 @@ The Deployment of a service. Arguments (a dict):
             as the chart renders it, from "env:" on) and args (optional). It runs as init container `migrate` with the
             service's image, ConfigMap, resources and security context (and an /tmp of its own with tmp), so the service
             container starts only once it has exited 0 and never holds what only the migration gets.
-Values read from the chart: replicaCount (left out while hpa.enabled), port, image, imagePullSecrets, podSecurityContext,
+Values read from the chart: replicaCount (left out while hpa.enabled), progressDeadlineSeconds (optional), port, image, imagePullSecrets, podSecurityContext,
 securityContext, resources, metrics, podAnnotations, existingSecret, probes (mode http or tcp), nodeSelector, tolerations,
 affinity. The pod rolls when the chart's templates/configmap.yaml changes (checksum/env).
 */ -}}
@@ -31,6 +31,9 @@ spec:
   replicas: {{ $c.Values.replicaCount }}
   {{- end }}
   revisionHistoryLimit: 3
+  {{- with $c.Values.progressDeadlineSeconds }}
+  progressDeadlineSeconds: {{ . }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "hoops-lib.selectorLabels" $c | nindent 6 }}

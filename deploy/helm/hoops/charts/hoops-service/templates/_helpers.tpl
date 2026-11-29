@@ -18,13 +18,19 @@ env:
 {{- end -}}
 
 {{/* The migration's environment (TM-01, ADR-0079): Quarkus starts, runs Flyway as the migrator (migration.secretEnv) and
-exits (QUARKUS_INIT_AND_EXIT) before the HTTP server, the broker client or a scheduler starts. */}}
+exits (QUARKUS_INIT_AND_EXIT) before the HTTP server, the broker client or a scheduler starts. On a fresh install the
+database may not answer yet: Flyway retries (60 times, at most 10 s apart: about 10 minutes) instead of exiting into the
+kubelet's back-off, so the service starts as soon as the schema is there. */}}
 {{- define "hoops-service.migrateEnv" -}}
 env:
   - name: QUARKUS_INIT_AND_EXIT
     value: "true"
   - name: QUARKUS_FLYWAY_MIGRATE_AT_START
     value: "true"
+  - name: QUARKUS_FLYWAY_CONNECT_RETRIES
+    value: "60"
+  - name: QUARKUS_FLYWAY_CONNECT_RETRIES_INTERVAL
+    value: "10S"
   {{- with .Values.migration.secretEnv }}
   {{- include "hoops-service.secretEnvItems" . | trim | nindent 2 }}
   {{- end }}

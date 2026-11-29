@@ -106,6 +106,9 @@ hpa:
   maxReplicas: 3
   targetCPUUtilizationPercentage: 80
 
+# Unset = Kubernetes' 600 s. values-kind.yaml sets helm's timeout (WP151, ADR-0076): on a fresh kind node the
+# migration waits for the database, whose image is pulled after the others.
+progressDeadlineSeconds: null
 podAnnotations: {}
 nodeSelector: {}
 tolerations: []
