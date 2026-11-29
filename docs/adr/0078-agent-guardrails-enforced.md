@@ -99,7 +99,8 @@ settings only after the owner has seen it. The hook already runs for every Bash 
   `~/hoops-backups/pg17`), and the two `Bash(git commit --no-verify …)` / `-n` rules (the hook already asks, rule
   `git-no-verify`). `test_agent_guardrails.py`
   checks the rules. They stop the Read tool only, not `cat .env` in a shell; the OS sandbox stays open (decision 127).
-- **The approval label**: new ask rule `gh-guardrails-label` (`gh pr | issue edit --add-label guardrails-approved` or a
-  label expanded at run time, `gh label create | edit | clone`; the `gh api` forms stay `gh-api-write`).
+- **The approval label**: new ask rule `gh-guardrails-label` (`gh pr | issue edit --add-label` and
+  `gh pr | issue create --label | -l` with `guardrails-approved` or a label expanded at run time, `gh label create |
+  edit | clone`; the `gh api` forms stay `gh-api-write`). Not seen: label flags in a variable or through `xargs`.
 - **Test-first** (audit finding 18): an exception to test-first is the owner's to grant, never the agent's; the vendored
   `clean-code` skill now says to stop and ask, as `test-driven-development` and `CLAUDE.md` rule 1 do.

@@ -89,7 +89,7 @@ project, not a commercial product (ADR-0025).
   - **Mutation**: unchanged (WP137 the last run: common 486/487, core 920/921, game 505/507, athlete 620/620);
     `docs/quality/mutation.md`.
   - **Gates and scripts**: Python tests of `scripts/tests` **258 OK, 1 skipped** (2026-11-29 guardrail follow-ups;
-    WP155 254, WP153 246); `scripts/hooks/tenancy-gate.test.sh` **250/250** (2026-11-29 guardrail follow-ups, macOS; WP154 229); `deploy/helm/tests/run.sh`
+    WP155 254, WP153 246); `scripts/hooks/tenancy-gate.test.sh` **261/261** (2026-11-29 guardrail follow-ups, macOS; WP154 229); `deploy/helm/tests/run.sh`
     ALL CHART TESTS PASSED, **272 ok** (WP151); `just isolation-check` 6 Java + 4 Go and `just db-role-check` 13 + 2
     (WP151, by hand; the commit hook now runs the isolation check in each worktree, see the gate log below); `just
     docs-build` no issues (WP155).
@@ -344,7 +344,7 @@ project, not a commercial product (ADR-0025).
   `TestCrossTenant*` tests); before `git push`, `just db-role-check` (also finance's Go role tests), each in the
   checkout the command acts on (above). It parses the command; by choice an unquoted `echo git commit` and a heredoc
   with unbalanced quotes still gate, and a commit message that mentions a push adds the role check. `--no-verify` does
-  not skip it; commits made in a terminal are not gated. `just test-hooks` runs its case table (250 cases since 2026-11-29).
+  not skip it; commits made in a terminal are not gated. `just test-hooks` runs its case table (261 cases since 2026-11-29).
 - **Load on the 2-CPU, 8 GB Podman VM.** Four parallel builds hold, but under load the hook's isolation check can time
   out or its Keycloak Testcontainer start late (retry once a build or a kind cluster has finished; never bypass it), a parallel build can take a fixed port (WP119: "Port already
   bound: 8081"; re-run the module with `-Dquarkus.http.test-port=0`), and on kind liveness probes restart services at

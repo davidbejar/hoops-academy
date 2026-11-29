@@ -317,9 +317,9 @@ This package changes no control; wave 2 takes the High and Medium findings.
   agent can set the label itself (`gh pr edit --add-label` does not ask in the hook); `pull_request` runs the pull
   request's own copy of the check. A control once AG-05 is done, with `pull_request_target` or CODEOWNERS.
   Since 2026-11-29 the hook asks the owner before the label is set or labels are made (rule `gh-guardrails-label`:
-  `gh pr | issue edit --add-label` with the label or a label expanded at run time, `gh label create | edit | clone`;
-  the `gh api` forms are `gh-api-write`). It reads command text only: `gh pr create --label`, flags in a variable or
-  through `xargs`, and a script are not seen.
+  `gh pr | issue edit --add-label` and `gh pr | issue create --label | -l` with the label or a label expanded at run
+  time, `gh label create | edit | clone`; the `gh api` forms are `gh-api-write`). It reads command text only: flags in
+  a variable or through `xargs`, and a script are not seen.
 
 ### AG-05 — Agents act with the owner's identity, including an admin `gh` login (High 6: L2 × I3)
 - **Evidence.** `gh auth status` (scopes only read): the login every agent's shell uses has the scopes `repo`,

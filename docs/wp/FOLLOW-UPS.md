@@ -782,11 +782,9 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
   - **`guarded-paths` to `pull_request_target`** once it is on `main` (the base branch's copy judges; itself a
     guarded change) and **CODEOWNERS** with the owner's required review once agents have their own credential (AG-04,
     AG-05, decision 126).
-  - **The label ask rule's gaps** (2026-11-29): `gh-guardrails-label` reads command text, so `gh pr create --label
-    guardrails-approved`, `gh issue create --label …`, label flags in a variable (`gh pr edit 30 $FLAGS`) or through
-    `xargs`, and a script do not ask. Reasoned, not run: `gh pr create --label` adds the label after creating the pull
-    request, so GitHub would send a `labeled` event with the owner's login as sender, which `guarded-paths` accepts
-    (`.github/scripts/guarded_paths.py` `decide`). Closing it is a guarded change (the hook) for the owner to approve.
+  - **The label ask rule's gaps** (2026-11-29): `gh-guardrails-label` reads command text, so label flags in a variable
+    (`gh pr edit 30 $FLAGS`) or through `xargs`, and a script do not ask. (`gh pr | issue create --label | -l` asks
+    since the same day.)
   - **The gate log has no rotation** (`claude-gate.log` in the git common directory, one line per gated or asked
     command, never committed).
   - **AG-10's `WP:` commit trailer** and **AG-09's WebFetch allow-list and bot-PR review by diff**: not built.
@@ -1221,9 +1219,9 @@ Guardrail follow-ups after the eleventh round (the owner's decisions of 2026-11-
 - **Audit finding 18**: `clean-code` no longer lets the agent grant itself a test-first exception; it stops and asks
   the owner (checksum and local-edit note in `.claude/skills/THIRD_PARTY_SKILLS.md`).
 - **An ask rule for the label** (WP153 open point): `gh-guardrails-label` in `.claude/hooks/tenancy-gate.sh` asks before
-  `gh pr | issue edit --add-label guardrails-approved` (or a label expanded at run time) and `gh label create | edit |
-  clone`; the `gh api` forms were already `gh-api-write`. Hook tests 250/250. Not seen: `gh pr create --label`, flags
-  in a variable or through `xargs`, a script.
+  `gh pr | issue edit --add-label` and `gh pr | issue create --label | -l` with `guardrails-approved` (or a label
+  expanded at run time) and `gh label create | edit | clone`; the `gh api` forms were already `gh-api-write`. Hook
+  tests 261/261. Not seen: flags in a variable or through `xargs`, a script.
 - **The label step in `wp-round`**: Mechanics 4.6 names the owner's label as the last step before the merge and the
   ruleset's refusal of a merge before the 21 required checks are green (never `--admin`).
 - **`podman logs hoops-nginx` in e2e's "Service logs on failure"** (half of "`e2e` needed three attempts on
