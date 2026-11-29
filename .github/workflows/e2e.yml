@@ -102,6 +102,7 @@ jobs:
           for s in pdf finance; do echo "::group::$s"; podman logs "hoops-$s-service" 2>&1 | tail -n 200 || true; echo "::endgroup::"; done
           podman ps -a
           podman logs hoops-keycloak 2>&1 | tail -n 100 || true
+          echo "::group::nginx"; podman logs hoops-nginx 2>&1 | tail -n 200 || true; echo "::endgroup::"
       - name: Stop
         if: always()
         run: |

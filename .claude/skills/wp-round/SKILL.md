@@ -71,7 +71,14 @@ State lives in `docs/wp/FOLLOW-UPS.md` and `docs/HANDOVER.md`; this skill is onl
    5. Watch the pull request's checks with the Monitor tool (`gh pr checks <n> --watch`). Red: read the failed step
       (see Traps), fix in the worktree, push the branch again. The merge waits for green; the agent's numbers do not
       replace the run (AG-08).
-   6. On green: `gh pr merge <n> --rebase --match-head-commit <branch head>`; then in the main checkout
+   6. A pull request that touches a guarded path (`.claude/**`, `scripts/hooks/**`, `.github/**`, `.gitleaks.toml`,
+      `.pre-commit-config.yaml`, `.mcp.json`, a `CLAUDE.md`; ADR-0080): `guarded-paths` stays red until the owner,
+      never the orchestrator or an agent, sets the label `guardrails-approved`, in the pull request's right-hand column
+      or with `gh pr edit <n> --add-label guardrails-approved` typed by the owner (a comment does not count). It is the
+      last step before the merge: any later push or label change turns the check red again (remove and re-add).
+      The ruleset on `main` (28323411) refuses a merge until the 21 required checks are green, so an earlier
+      `gh pr merge` fails with "the base branch policy prohibits the merge"; never use `--admin`.
+      On green: `gh pr merge <n> --rebase --match-head-commit <branch head>`; then in the main checkout
       `git fetch origin && git merge --ff-only origin/main` and check again that `main` equals `origin/main`. Note the
       green run id in the plan table.
    7. `git worktree remove --force ~/code/hoops-wt/<wp-slug>`, `git branch -D <wp-slug>` (a rebase merge writes new
