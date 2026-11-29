@@ -271,7 +271,7 @@ This package changes no control; wave 2 takes the High and Medium findings.
   keeps its push trigger (under `workflow_run`, `github.sha` would be the branch head, not the checked commit) and its
   image jobs need a `wait-for-ci` job that passes only when the push runs of `ci`, `codeql` and `semgrep` on `main` for
   the same commit are green (`.github/scripts/wait_for_ci.py`, `scripts/tests/test_wait_for_ci.py`); the check names the
-  ruleset must require are in WP153's handover. The gate is proven only by the first push to `main` after the merge.
+  ruleset must require are in WP153's handover. The gate was first proven by images run 46228186630 on 59c504c0.
   The hook half (commits outside a parsed `git commit`) is unchanged, except that the hook now asks before a push to
   `main` and before moving the `main` ref (WP154). Status on 2026-11-29: **partly**; `images` run 46228186630 on
   59c504c0 waited for green `ci`, `codeql` and `semgrep` before any image job started; the ruleset is pending.
