@@ -82,7 +82,7 @@ Locally: `podman compose` (Postgres, Keycloak, MailHog, Redpanda on :19092 witho
 Quarkus services on the host; pdf-service (:8084, profile `pdf`), finance-service (:8085, profile `finance`) and the
 collector with one Grafana LGTM container (profile `observability`, Grafana on 127.0.0.1:3000) run in compose
 (`just pdf-up`, `just finance-up`, `just observability-up`; `just services-up` starts the first two with the jars). On
-kind: Helm umbrella chart `hoops` (0.15.0, sub-charts `pdf` and `finance` since 0.11.0 / 0.12.0; since 0.14.0 the service sub-charts are built from the library chart `hoops-lib`, ADR-0068, and `global.quarkusEnv` carries the CORS allow-list and the realm URL once for the three Quarkus services), CloudNativePG clusters, Keycloak, Mailpit (Service
+kind: Helm umbrella chart `hoops` (0.16.0, sub-charts `pdf` and `finance` since 0.11.0 / 0.12.0; since 0.14.0 the service sub-charts are built from the library chart `hoops-lib`, ADR-0068, and `global.quarkusEnv` carries the CORS allow-list and the realm URL once for the three Quarkus services; since 0.16.0 core, game, athlete and finance migrate in an init container `migrate` that alone holds the migrator password, and core, game, athlete and Keycloak have egress policies, ADR-0079), CloudNativePG clusters, Keycloak, Mailpit (Service
 `mailhog`, also core's SMTP server since chart 0.10.0), Envoy Gateway v1.10.0 (Gateway API, ADR-0031) on :8090 with its rate limit service and the chart's in-memory
 `ratelimit-redis` (global rate limits with per-minute and per-second rules; Redis ACL user `ratelimit`, ADR-0033 and
 its amendment), and one Redpanda node behind `events.enabled` (section 5) (`runbooks/kind.md`). Secrets come from
@@ -345,6 +345,10 @@ request; any requester (admin, coach or parent) becomes the first ADMIN. Details
 | Database spans | the services' SQL as spans of the request, parameterised statement only, no parentless database span | [0074](adr/0074-database-spans-in-the-services-traces.md) |
 | Exercise and item search | no trigram index: under RLS the app role's search cannot use one; the RLS owner index bounds the search | [0075](adr/0075-no-trigram-index-for-the-exercise-and-item-search.md) |
 | kind on a busy VM | 5 s probe answers, a minute to a kill and 5 minutes to start on kind; Keycloak's progress deadline equals helm's 15 minutes | [0076](adr/0076-kind-probes-for-a-busy-vm.md) |
+| Threat modelling | STRIDE for the product, LINDDUN for privacy, MAESTRO for the agent-driven build system; PASTA's rating and attack chains; a boundary change updates its model | [0077](adr/0077-threat-modelling-methods.md) |
+| Agent guardrails | the commit and push gates run in the checkout the git command acts on; destructive commands ask the owner; a gate log; packages land by pull request | [0078](adr/0078-agent-guardrails-enforced.md) |
+| Migrations and egress | migrations in an init container with the migrator password, the service container with its app role only; egress lists for core, game, athlete and Keycloak | [0079](adr/0079-migrations-in-an-init-container-and-egress-policies.md) |
+| CI gates and signed images | Keycloak tests in CI, images only after green `ci` / `codeql` / `semgrep`, keyless cosign and provenance, `guarded-paths` with the owner's label | [0080](adr/0080-ci-gates-and-signed-images.md) |
 
 Not done yet: billing exists as seams (`billing.plan`, `billing.tenant_subscription`, a no-op `EntitlementService`; the
 application admin hub shows a placeholder); the purge job; erasure and a per-person export (privacy findings P-01,
@@ -379,9 +383,10 @@ its Flyway migrations and sources (`just diagrams`; CI fails when one is stale, 
 Each page has three parts: **Tables** (ER diagrams), **Domain classes** (class diagrams) and **Application ports**.
 
 ## 11. Testing strategy and current counts
-The per-module JVM counts are the ones WP146 reports for its fresh `just test` (2026-11-24/25, on PostgreSQL 19.0), the
-last full build of the tenth round. The Rust count is WP146's (the same as WP132's), the Go count WP143's (WP144 the
-same; coverage from WP146), the Flutter count WP141's (2026-11-24; no web change since). They change with every commit.
+The per-module JVM counts are the ones WP146 reports for its fresh `just test` (2026-11-24/25, on PostgreSQL 19.0);
+WP152's fresh `verify` of the eleventh round (2026-11-29) has the same per-module counts. The Rust count is WP153's (the
+same as WP132's), the Go count WP143's (coverage from WP153), the Flutter count WP152's. The 43 Keycloak-tagged tests
+(11 classes) run in the CI job `keycloak-it` since WP153. They change with every commit.
 
 | Layer | Kinds of test | Count |
 |---|---|---|
@@ -396,16 +401,16 @@ same; coverage from WP146), the Flutter count WP141's (2026-11-24; no web change
 | `e2e` | black-box journey through the gateway with real Keycloak logins: 32 ordered steps (since WP123 the printed roster, the match sheet and finance), two tenants, every request and response validated against the OpenAPI, token audience and refresh-token reuse, edge headers, the sign-up flow, mail checks against MailHog or Mailpit; `MailSinkTest` unit tests run in every `verify` | 6 unit + 32 steps; 38 tests green on compose after the WP144 merge on PostgreSQL 19.0 (the orchestrator's run) |
 | Browser | `tool/web_smoke.sh` (mock mode) in the `ci` job `web-browser`; browser login round trip with a temporary password in the `e2e` job; `tool/lighthouse.sh` and `tool/offline_cold_start.sh` locally (WP54) | CI green on `main`; Lighthouse PWA score 1 |
 | Security (CI) | SpotBugs + find-sec-bugs in `verify`; CodeQL `security-extended` (Java, and since the eighth round Rust and Go) and Semgrep (registry incl. `p/rust` and `p/golang`, plus repository rules) with SARIF gates; ZAP API scan per service after the journeys and the ZAP baseline; gate scripts' unit tests (ADR-0045) | 0 SpotBugs findings; every CodeQL/Semgrep/ZAP result fixed or accepted with an expiry |
-| Chart/infra | `deploy/helm/tests/run.sh`: lint, snapshots, kubeconform (incl. the ExternalSecret schema), Gateway API route and policy assertions, Redpanda and event wiring, Reloader annotations, collector and NetworkPolicies, gitleaks; `deploy/kind/smoke.sh` and `ratelimit-check.sh` (with the load guard) on kind | ALL CHART TESTS PASSED, 246 ok lines (WP146; WP147's run the same), chart 0.15.0; kind `smoke.sh` 57 checks (WP144 on PostgreSQL 19.0, WP146) |
+| Chart/infra | `deploy/helm/tests/run.sh`: lint, snapshots, kubeconform (incl. the ExternalSecret schema), Gateway API route and policy assertions, Redpanda and event wiring, Reloader annotations, collector and NetworkPolicies, gitleaks; `deploy/kind/smoke.sh` and `ratelimit-check.sh` (with the load guard) on kind | ALL CHART TESTS PASSED, 272 ok (WP151), chart 0.16.0; kind `smoke.sh` 68 checks (WP151: init containers, no migrator credential in a service container, egress allowed and refused) |
 | Cloud module | `just tofu-check`: `tofu fmt`, `validate`, `tofu test` (every run a `plan` against a mocked provider: guards on SSH CIDRs, memory, hostname, Traefik, IMDSv2, public IP), trivy config, checkov (local, optional), shellcheck, pins equal to kind's; CI job `tofu-check` | 25 tests (WP104); never applied |
 | Mutation (on demand) | PIT per module (`just mutation [module]`) and the Dart tool for the web rule code (`just web-mutation`), workflow `mutation.yml` manual + monthly; never in `verify`; baselines equal to the scores rounded down; see [`quality/mutation.md`](quality/mutation.md) | common 486/487, core 920/921, game 505/507, athlete 620/620 (WP137), web every file at 100 % (494 mutants); none for Rust and Go yet |
 
-JVM total: **3,780 tests** (the sum of WP139's module counts, 2026-11-24; 0 failures, 32 skipped: the journey steps
-without a stack), line coverage above the gates (80 % overall, 90 % in `domain`, the domain rule in the root pom since
-WP137), PMD / CPD and SpotBugs clean. Rust **105**, Go **167** top-level, Flutter **1,954** tests, analyze and format
-checks clean. e2e: **38 tests green on compose** after the WP139 merge and in the CI `e2e` workflow with the ZAP API
-scans of core, game, athlete and finance. On kind WP139 ran `smoke.sh` on chart 0.15.0 (57 checks, including finance
-and pdf-service); the journey and `tilt ci` (last on 0.9.0) did not run there.
+JVM total: **3,794 tests** (WP152's fresh `verify`, 2026-11-29; 0 failures, 32 skipped: the journey steps without a
+stack), line coverage above the gates (80 % overall, 90 % in `domain`, the domain rule in the root pom since WP137),
+PMD / CPD and SpotBugs clean; plus 43 Keycloak-tagged tests in `keycloak-it`. Rust **105**, Go **174** top-level
+(WP143), Flutter **1,958** tests, analyze and format checks clean. e2e: **38 tests** in the CI `e2e` workflow with the
+ZAP API scans of core, game, athlete and finance (last on the owner's compose stack after the WP144 merge). On kind
+WP151 ran `smoke.sh` on chart 0.16.0 (68 checks); the journey and `tilt ci` (last on 0.9.0) did not run there.
 Statement-by-statement evidence: [`conformance.md`](conformance.md).
 
 ## 12. Security posture
@@ -444,10 +449,20 @@ Statement-by-statement evidence: [`conformance.md`](conformance.md).
   PR for image digests, chart tags and kind pins (WP89), a validated CycloneDX SBOM per image attached as an OCI
   referrer (ADR-0043). SAST and DAST gate CI: SpotBugs + find-sec-bugs in `verify`, CodeQL and Semgrep with SARIF
   gates, ZAP API scans per service and the ZAP baseline; every acceptance has a reason and an expiry (ADR-0045,
-  `security/sast-dast.md`).
+  `security/sast-dast.md`). Since the eleventh round (ADR-0068 amendment, ADR-0080): images, tools and installs by
+  digest or checksum, Maven with strict checksums, `pub get --enforce-lockfile`, Semgrep rulesets by SHA-256; `images`
+  waits for green `ci`, `codeql` and `semgrep`, then signs every pushed digest with keyless cosign and attests its
+  provenance; the CI job `keycloak-it` runs the Keycloak-tagged tests.
+- Threat models (ADR-0077, eleventh round): STRIDE per boundary for the product (`security/threat-model.md`,
+  TM-01..14), LINDDUN for privacy (P-), MAESTRO for the agent-driven build system (`security/agentic-threat-model.md`,
+  AG-01..16), likelihood × impact ratings and attack chains; a change of a boundary, service, data store or agent
+  guardrail updates its model. Fixed this round: serving pods without the migrator password and egress policies
+  (ADR-0079), supply-chain pins, agent guardrails in the Claude Code hook with a gate log (ADR-0078), CI gates and
+  signed images (ADR-0080). Open: the ruleset on `main`, deploy by digest, the agent token, the Low findings.
 - Privacy (LINDDUN, WP112, `security/privacy-threat-model.md`): P-01..P-13, P-01..P-05 to be closed before real
   academies (erasure and export, retention, outbox history, health audit, privacy notice); P-07, P-10 (finance),
-  P-11 and P-12 mitigated in part by the eighth round.
+  P-11 and P-12 mitigated in part by the eighth round; P-14 (a major move's copies, fixed by WP154's
+  `pg-major-move.sh --clean-up`) and P-15 (ids in exception events on spans, open) since WP150.
 - Findings (status 2026-11-07, after the fifth round): F-01..F-24: 22 fixed, F-11 and F-22 accepted by design
   (ADR-0025); round 5 SAST/DAST findings SD-01..SD-08: 7 fixed (WP84), SD-03 (Keycloak CORS reflection, no
   credentialed read path) accepted until 2027-05-07. Requests with a C0 control character in the URI or a NUL in a
@@ -462,7 +477,8 @@ Statement-by-statement evidence: [`conformance.md`](conformance.md).
   Keycloak's answers carry `Permissions-Policy`, COOP and CORP (SD-04, SD-06, SD-08, WP84).
 Documents: [`security/review-2026-11.md`](security/review-2026-11.md) (24 findings: 0 critical, 0 high, 6 medium;
 plus SD-01..SD-08, 0 high), [`security/sast-dast.md`](security/sast-dast.md),
-[`security/threat-model.md`](security/threat-model.md), [`security/asvs-checklist.md`](security/asvs-checklist.md).
+[`security/threat-model.md`](security/threat-model.md), [`security/privacy-threat-model.md`](security/privacy-threat-model.md),
+[`security/agentic-threat-model.md`](security/agentic-threat-model.md), [`security/asvs-checklist.md`](security/asvs-checklist.md).
 
 ## 13. Contexts, exports, jersey numbers and the exercise catalogue (sixth and seventh rounds)
 - **Contexts and the application admin (ADR-0049, WP91, WP99).** A context is one academy of the login or, for a super
