@@ -3,7 +3,8 @@
 - Status: Accepted (game: WP68; athlete: WP69, its section at the end); amended 2026-11-07 (WP81: shadow evidence and
   done items in "When rest flips"; WP82: every removal applied, replica housekeeping, at the end); amended 2026-11-10
   (WP98: the flip, `replica` is the default, with a drift check; "Flip of 2026-11-10" at the end); amended 2026-11-24
-  (WP130, ADR-0062: one pipeline in common-quarkus, one retry, reason and meter policy, one `parked_event` shape)
+  (WP130, ADR-0062: one pipeline in common-quarkus, one retry, reason and meter policy, one `parked_event` shape);
+  amended 2026-11-29 (WP155: §4's insert-only sentence points at the WP82 amendment, at the end)
 - Date: 2026-11-06
 - Related: decision 48 of 2026-11-06, decision 66 of 2026-11-10 (the flip), ADR-0008 (v1 sync REST, v2 outbox + events; amended in WP67), ADR-0036 (Redpanda:
   topics, keys, compaction, ACLs), ADR-0006 / ADR-0011 (RLS, tenant binding per transaction), WP19 brief, WP67
@@ -241,3 +242,9 @@ retrying a park, is gone); parked reasons of at most five schema errors and 500 
 record; the parked counter and the lag gauge of every topic registered from the start; `parked_event` with athlete's
 shape in both schemas (game V10: primary key on the position, column `partition`, no identity id). The sections above
 that name a service's own class or setting describe the state before WP130.
+
+## Amendment 2026-11-29 (WP155): §4's insert-only sentence
+§4's "the app role may only `insert` into it" is superseded for game and athlete by the amendment of 2026-11-07
+(WP82): the app role may also delete `parked_event` rows and read the columns the retention job filters on (game
+`V6__replica_housekeeping.sql`, athlete `V9__replica_housekeeping.sql`); the job deletes only rows an operator marked
+inspected. finance-service keeps insert only (`V5__membership_replica.sql` revokes the rest). The decision is unchanged.

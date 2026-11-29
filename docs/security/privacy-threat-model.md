@@ -1,9 +1,11 @@
 # Privacy threat model — Hoops Academy (LINDDUN per trust boundary)
 
-Version 2026-11-28 (WP150, decisions 119–122; first version 2026-11-15, WP112, decision 102). Companion to
+Version 2026-11-29 (status after the eleventh round, WP155; see
+[Status after the eleventh round](#status-after-the-eleventh-round-2026-11-29-wp155)); written 2026-11-28 (WP150,
+decisions 119–122; first version 2026-11-15, WP112, decision 102). Companion to
 [`threat-model.md`](threat-model.md) (STRIDE: same assets, actors, data-flow overview and trust boundaries, the same
 boundary numbers), [`review-2026-11.md`](review-2026-11.md) (security findings F-xx / SD-xx) and
-[`asvs-checklist.md`](asvs-checklist.md); the build system has its own model (`agentic-threat-model.md`, MAESTRO).
+[`asvs-checklist.md`](asvs-checklist.md); the build system has its own model ([`agentic-threat-model.md`](agentic-threat-model.md), MAESTRO).
 Method and rating: [ADR-0077](../adr/0077-threat-modelling-methods.md). Scope: the tree of `main` at 8eec8325 for §1–§8
 (core, game, athlete, `libs/common-quarkus`, `libs/contracts`, `apps/web`, the realm export, compose and the chart),
 and at cc4fb3e2 for §9 and §10 (`pdf-service`, `finance-service`, both built since the eighth round,
@@ -137,7 +139,8 @@ services ──OTLP (traces incl. database spans, logs incl. hoops.audit / hoops
 | NC | — | Not applicable | — |
 
 ## 7. core → Redpanda → replicas (roster events)
-The STRIDE model takes it up as boundary 7 in the eleventh round (decision 119, WP148);
+The STRIDE model has it as boundary 7 since the eleventh round ([`threat-model.md`](threat-model.md) §7, decision 119,
+WP148), the same number as here;
 [ADR-0036](../adr/0036-redpanda-event-broker.md) covers its security. It is here because it copies personal data.
 
 | LINDDUN | Threat | Mitigations (evidence) | Residual |
@@ -215,7 +218,10 @@ project as it runs today (learning project, demo data); they are not re-rated he
 the scale of [ADR-0077](../adr/0077-threat-modelling-methods.md): likelihood (L) and impact (I) Low 1, Medium 2, High 3,
 likelihood for the project as exposed today, impact as if a real academy's data were in it; the product L×I is the
 rating. Likelihood here is how likely it is that someone who should not see the data reaches it, given who can reach
-that store or path today, not how often the data is written: 6 or 9 High, 3 or 4 Medium, 1 or 2 Low. "Gate" = must be closed or consciously accepted before real academies
+that store or path today, not how often the data is written: 6 or 9 High, 3 or 4 Medium, 1 or 2 Low. This is
+ADR-0077's reading ("likelihood is judged for the project as it is exposed today"), applied to personal data; the
+STRIDE model reads it the same way for attackers, while the agentic model counts the agents' own daily actions (its
+"Project nature" paragraph). "Gate" = must be closed or consciously accepted before real academies
 use the system.
 
 | ID | Severity | Gate | Title | Location | Proposed action |
@@ -257,6 +263,18 @@ changed, from the handovers and the code (no new review was done):
 | P-12 | Partly mitigated | WP119, WP123, ADR-0056: reasons and notes never in audit metadata (ids, period, method, counts, field names), logs or the CSV exports; families see no reasons, notes or voided payments; `dues:export` and `expenses:export` rate-limited at the gateway and in compose nginx (WP118). Open: the coach sees who is behind (by design, decision 96); retention of finance records (P-02) |
 | P-13 | Wider | Since WP119 a guardian link also opens the child's dues and payments |
 | P-01..P-06, P-08, P-09 | Open | Nothing in the round addressed them; P-01's per-person export and P-02's periods now include finance |
+
+## Status after the eleventh round (2026-11-29, WP155)
+Checked against `main` at 59c504c0 (ADR-0077's keep-current rule; the round's merged changes WP151 to WP154 and fix PRs
+#25 and #27):
+
+| Where | Change |
+|---|---|
+| §4 I, retention table, P-14 | **P-14 fixed** (WP154, ADR-0078): the runbook keeps a major move's copies 14 days, `scripts/pg-major-move.sh --clean-up` lists them and `--remove` removes them only at a terminal, by the owner. Open for real academies: a backup and retention ADR. The owner's PostgreSQL 17 volume and dump are kept on purpose until the owner says otherwise |
+| §4 (who holds the migrator password) | Since WP151 (ADR-0079) only the `migrate` init container of each service reads its schema's migrator password; the serving process has its app role only. Fewer places hold a credential that bypasses RLS on every personal-data store |
+| §8, P-15 | Unchanged: **P-15 open** (Low), the same as the FOLLOW-UPS item "Ids in exception messages on spans" |
+| §7 | The note on the boundary number now matches the STRIDE model (7) |
+| Not changed | §1 to §3, §5, §6, §9, §10 (no product code changed in the round); P-01 to P-13 (not re-rated on the ADR-0077 scale, an open item) |
 
 ## Status after the tenth round (2026-11-28, WP150)
 What WP150 changed in this document, from the code on `main` at cc4fb3e2, ADR-0073 and ADR-0074:

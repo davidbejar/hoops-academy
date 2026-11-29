@@ -95,3 +95,9 @@ easy sign-up, so the events are for investigation, not for blocking.
   image locally (Trivy's first run downloads its Java index).
 - Trivy 0.76 writes CycloneDX 1.7, the Maven plugin 1.6: `scripts/sbom.sh validate` checks each file against the
   schema of its own `specVersion` (1.6 or newer).
+
+## Amendment 2026-11-29 (WP155): the SBOM text against the code
+The services' image SBOM lists the distroless Debian packages and the jars (the runtime base is
+`gcr.io/distroless/java25-debian13` since ADR-0054), not UBI packages; `scripts/sbom.sh` pins ORAS v1.4.0 by digest
+(WP142), not 1.3.6. "No signed attestation" holds for the SBOMs only: since ADR-0080 every pushed image is signed with
+keyless cosign and carries a SLSA provenance attestation; the SBOM referrers stay unsigned. The decision is unchanged.
