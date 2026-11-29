@@ -5,8 +5,9 @@ Collected from the WP handovers and the WP20 review (2026-11-02); reconciled wit
 the WP43–WP51 handovers (third round) later that evening, with the WP52–WP71 handovers (fourth round) that night and
 with the WP72–WP90 handovers (fifth round) on 2026-11-07, with the WP91–WP103 handovers (sixth round) on 2026-11-10,
 with the WP104–WP109 handovers (seventh round) on 2026-11-14, with the WP111–WP124 handovers (eighth round) on
-2026-11-16 (WP125), with the WP126–WP139 handovers (ninth round) on 2026-11-24 (WP140) and with the WP142–WP146
-handovers (tenth round) on 2026-11-25 (WP147).
+2026-11-16 (WP125), with the WP126–WP139 handovers (ninth round) on 2026-11-24 (WP140), with the WP142–WP146
+handovers (tenth round) on 2026-11-25 (WP147) and with the WP148–WP154 handovers (eleventh round) on 2026-11-29
+(WP155).
 Grouped by area; **[v2]** marks items that are out of v1 by decision (PLAN §8, roadmap); **→ WPnn** marked an item the plans below assigned to a work package (all closed). Resolved items are listed at the bottom with the WP or decision that
 closed them. The statement-by-statement status of the spec is in [`../conformance.md`](../conformance.md).
 
@@ -550,16 +551,25 @@ agent-driven build system, and the method ADR with the privacy model refresh and
 orchestrator then reads the findings (`TM-`, `AG-`, new `P-`), shows them to the owner and briefs wave 2: the High
 and Medium findings get a fix, the rest become open items. The docs pass closes.
 
+**All done** except the ruleset on `main` (the orchestrator's step after WP155). Wave 1 (2026-11-28) was pushed to
+`main` directly: WP148 (75cc0c08), WP150 (28836b5d), WP149 (f74797a6), then the wave-2 briefs and decisions 125–130
+(3c15e61a), the last direct push (decision 125). From wave 2 on every change landed by pull request and rebase merge,
+in this order (2026-11-28 and 2026-11-29): WP152 (PR #23, head da844937), WP154 (PR #24, 831e7fb9), a fix of the
+distroless digests (PR #25, ecadda31), a fix of ZAP 40018 on core's audit export (PR #27, 7e76fae3), WP151 (PR #28,
+c5459555), WP153 (PR #26, 59c504c0; labelled `guardrails-approved` by the owner); then this docs pass WP155. The
+pull request numbers and heads are the orchestrator's record; the commits are on `main` in that order (`git log`). What
+the fixes did is under "Resolved", "Eleventh round"; the findings' status per model is in the three threat models.
+
 | Wave | WP | Title | Model | Status |
 |---|---|---|---|---|
 | 1 | WP148 | Security docs: the STRIDE threat model covers the system as built, with ratings and attack chains | Opus · high | Done (75cc0c08; boundaries 7–11, four chains; TM-01..14: 0 High, 7 Medium, 7 Low) |
 | 1 | WP149 | Security docs: a threat model of the agent-driven build system (MAESTRO) | Opus · high | Done (f74797a6; `docs/security/agentic-threat-model.md`; AG-01..16: 5 High, 9 Medium, 2 Low) |
 | 1 | WP150 | Security docs: the method ADR, the privacy model refresh, the keep-current rule | Opus · medium | Done (28836b5d; ADR-0077; privacy §9 and §10 as built; P-14 Medium, P-15 Low) |
-| 2 | WP151 | Chart: serving pods without the migrator password; outbound network policies (TM-01, TM-02) | Opus · high | Running |
-| 2 | WP152 | Supply chain: digests, checksums, enforced lock files (TM-04, TM-05, AG-12) | Sonnet · high | Running |
-| 2 | WP154 | Agent guardrails: hook follows the worktree and asks before destructive commands; gitleaks, skill checksums, gate log, PR flow (AG-01, AG-03, AG-05..07, AG-09..11, AG-13, AG-14, P-14) | Opus · high | Running |
-| 3 | WP153 | CI: Keycloak tests run, guarded paths, images after green CI and signed (AG-01, AG-02, AG-04, AG-08, TM-03, TM-08) | Opus · high | After wave 2 |
-| 4 | WP155 | Docs pass; then the orchestrator sets the ruleset on `main` | Opus · medium | Last alone |
+| 2 | WP151 | Chart: serving pods without the migrator password; outbound network policies (TM-01, TM-02) | Opus · high | Done (PR #28, c5459555; ADR-0079; chart 0.16.0: hoops-lib 0.2.0, hoops-service 0.10.0, keycloak 0.7.0, pdf-service 0.3.0, finance-service 0.3.0; chart tests 272 ok; kind smoke 68 checks; TM-01, TM-02 fixed) |
+| 2 | WP152 | Supply chain: digests, checksums, enforced lock files (TM-04, TM-05, AG-12) | Sonnet · high | Done (PR #23, da844937; ADR-0068 amendment; 27 `bump_pins.py` entries; Maven `-C`, wrapper checksum, `--enforce-lockfile`, Semgrep rulesets by SHA-256; TM-04, TM-05, AG-12 fixed, residuals open) |
+| 2 | WP154 | Agent guardrails: hook follows the worktree and asks before destructive commands; gitleaks, skill checksums, gate log, PR flow (AG-01, AG-03, AG-05..07, AG-09..11, AG-13, AG-14, P-14) | Opus · high | Done (PR #24, 831e7fb9; ADR-0078; hook tests 229/229; AG-03, AG-07, AG-11, AG-14, P-14 fixed, AG-01 hook half; AG-05 runbook, the token pending; AG-06 settings lines proposed, not applied) |
+| 3 | WP153 | CI: Keycloak tests run, guarded paths, images after green CI and signed (AG-01, AG-02, AG-04, AG-08, TM-03, TM-08) | Opus · high | Done (PR #26, 59c504c0; ADR-0080; jobs `keycloak-it` (11 classes, 43 tests) and `guarded-paths`, `wait-for-ci`, keyless cosign and provenance; first signed images from images run 46228186630, result added by the orchestrator at merge) |
+| 4 | WP155 | Docs pass; then the orchestrator sets the ruleset on `main` | Opus · medium | Done (FOLLOW-UPS, HANDOVER, README, conformance, roadmap, architecture, ADR index, the three threat models, drift in `sast-dast.md` and ADR-0036/0037/0043/0045 amendment lines); the ruleset pending |
 
 ### Decisions of 2026-11-28, tenth interview (product owner)
 119. **STRIDE model** → WP148: brought up to date in this round: the four boundaries the privacy model already has
@@ -603,6 +613,38 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   up); `terraform.tfvars` with their IP as /32 and their public key; a `main` commit whose images are on ghcr.io;
   strong fresh values everywhere in `.env` (`install.sh` refuses `change-me`). Since the eighth round the cloud values
   also install pdf-service and finance-service (both on in `values-cloud.yaml`; never applied either).
+- **Eleventh round, the owner's actions and open decisions** (2026-11-29; state as the orchestrator reported it at
+  WP155):
+  - **The ruleset on `main`**: pending; the orchestrator sets it after WP155 (decision 125, TM-03, AG-02, AG-13).
+    Required checks, as `gh pr checks` prints them (WP153 handover; GitHub Actions as the source of each): `secrets-scan`,
+    `backend`, `keycloak-it`, `rust`, `go`, `scripts`, `model-diagrams`, `docs-site`, `flutter`, `web-browser`,
+    `helm-chart-tests`, `tofu-check`, `dependency-check`, `trivy-fs`, `zap-baseline` (workflow `ci`); `analyze
+    (java-kotlin, manual)`, `analyze (rust, none)`, `analyze (go, manual)` (`codeql`); `semgrep`; `journeys` (`e2e`);
+    `guarded-paths`. Not to be required (push or schedule only, path filters): the jobs of `images.yml`, `pages.yml`,
+    `bump-pins.yml`, `mutation.yml`. No force push, no deletion.
+  - **The agent token** (AG-05, decision 126): a fine-grained token for agent sessions per
+    `docs/runbooks/agent-credentials.md`; not created. Until then every agent acts with the owner's admin `gh` login,
+    which limits AG-02, AG-04 and the label check below.
+  - **`.env` deny lines for `.claude/settings.json`** (AG-06, decision 127): not applied, the owner has not decided.
+    WP154 proposed six lines (handover, "Proposed settings for the owner"); the orchestrator recommends only
+    `Read(//**/.env)` plus a rule for the dump directory, and dropping the `!.env.example` carve-out and the two
+    `Bash(git commit --no-verify …)` / `-n` rules (the hook already asks for those). WP154's proposal names
+    `~/hoops-pg17-dump`, which does not exist: the dump is at `~/hoops-backups/pg17`. The pull request that adds the
+    lines touches `.claude/**` and needs the owner's label.
+  - **The label `guardrails-approved`** on every pull request that touches `.claude/**`, `scripts/hooks/**`,
+    `.github/**`, `.gitleaks.toml`, `.pre-commit-config.yaml`, `.mcp.json` or a `CLAUDE.md` (ADR-0080), set by the owner
+    as the last step before the merge: any later push, rebase or label change makes `guarded-paths` red until the
+    owner removes and adds it. This includes Dependabot GitHub Actions PRs and `bump-pins` PRs that move a pin under
+    `.github/` (Trivy, cosign).
+  - **Audit finding 18** (for the owner, undecided): the `clean-code` skill allows a self-granted test-first
+    exception, while the `test-driven-development` skill and `CLAUDE.md` rule 1 do not. Changing either is a guarded
+    path.
+  - **The hook's "ask" prompts reach the owner**: seen and approved for the three kind cluster deletions of WP151's
+    agent. **To verify**: whether the prompt reached the owner for the orchestrator's one `git push
+    --force-with-lease` (gate log `ask git-force-push asked`, 2026-11-29T04:19Z); the orchestrator saw no prompt in its
+    own view.
+  - **Evaluate the Claude Code OS sandbox** (decision 127, AG-06, AG-07): the hook and deny rules match command text;
+    the sandbox is the layer that would enforce.
 - **`.env` has three new keys** (WP118): `FINANCE_MIGRATOR_PASSWORD`, `FINANCE_APP_PASSWORD`,
   `REDPANDA_FINANCE_SERVICE_PASSWORD` (see `.env.example`); kind's `env-keys.sh` requires them. The owner's `.env` in
   the main checkout got them on 2026-11-16 (copied by the orchestrator from WP118's worktree); any other machine or a
@@ -624,17 +666,24 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   service's currency table), and the web shows whole amounts without decimals (`Rp150.000`, intl's default). The brief
   said "IDR has no decimals"; if the owner wants 0, the service's table (`currencies.go`) and the web's copy change
   together, before the first real IDR due (the currency is fixed by the first due).
-- **Dependabot PR #22** (pub, two updates, 2026-11-23); the eighth round's #8, #9, #10, #12, #13 are closed and #11,
+- **Dependabot PR #22** (pub, two updates, 2026-11-23; its state after the eleventh round not re-checked by WP155,
+  which read only workflow runs on GitHub; WP153 saw it passing its checks); the eighth round's #8, #9, #10, #12, #13 are closed and #11,
   #14–#18 merged. Review as usual; a pdf-service bump must pass `just test-rust` (Clippy pedantic, `cargo deny`).
 - **Workflow-file pins by hand** (f96389a3): Trivy, Semgrep and the ZAP digest live in workflow files, which the weekly
   PR only lists (the Actions token cannot push workflow files); WP142 applied today's (Trivy 0.76.2, Semgrep 1.186.0,
   the ZAP digest) with `scripts/bump-pins.sh --apply`. The next ones again by hand, then `actionlint`. Optional: a
-  fine-grained PAT (contents, pull requests, workflows) so the PR carries them and starts its own checks.
+  fine-grained PAT (contents, pull requests, workflows) so the PR carries them and starts its own checks. Since WP153 a
+  pull request that moves a pin under `.github/` also needs the owner's label (above); WP152 added the cosign and
+  distroless pins to `scripts/bump_pins.py`, and `ci.yml`'s Trivy pin stays a hand bump under `--skip-workflows`.
+  Outdated on 2026-11-29 (WP152's `--check`): otel-lgtm, Semgrep and gitleaks (and Maven 3.10.2 amd64 only, Flutter
+  3.50.1); the weekly bump PR carries them.
 - **The PostgreSQL 17 volume and its dump** (WP144, orchestrator at the merge, 2026-11-24): the owner's compose stack
   runs PostgreSQL 19.0 on the fresh volume `hoops_pgdata-19`; the old volume `hoops_pgdata` (17) and the dump in
   `~/hoops-backups/pg17` are kept as the way back (`docs/runbooks/postgresql-major.md`). Removing them is the owner's
-  decision, once 19 has proven itself; nothing in the repository removes them. `podman volume rm hoops_pgdata` now
-  deletes the way back, not the live database.
+  decision, once 19 has proven itself. Since WP154 (P-14, ADR-0078) `scripts/pg-major-move.sh --clean-up --out
+  ~/hoops-backups/pg17` lists both with their age, and `--remove` removes them only when the owner types the words at a
+  terminal (the hook asks too); the runbook's rule is 14 days after a move. Kept until the owner says otherwise
+  (2026-11-29). `podman volume rm hoops_pgdata` deletes the way back, not the live database.
 - **More vCPUs for the Podman VM** (WP146, ADR-0076): a fresh kind install beside a Maven build (VM load 50 or more)
   still misses helm's 15 minutes on the 2-vCPU VM that also runs the compose stack. `podman machine set --cpus` would
   help but stops the owner's stack: the owner's call. Until then: do not build while `up.sh --deploy` runs.
@@ -666,7 +715,8 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   already loaded); the box score holds the opponent as one score line and no period scores; Excel offline on first use
   fails by design (message, CSV still works) and is cached only after the first online use.
 - **PDF leftovers** (WP116, WP117, WP122, ADR-0048 amendments): core calls pdf-service inside the export's transaction
-  (a database connection held up to the 5 s read time-out; revisit if pdf-service gets slow); core ignores
+  (a database connection held up to the 5 s read time-out; revisit if pdf-service gets slow; TM-12 with the missing
+  render timeout); core ignores
   pdf-service's own `Content-Disposition` (core names the file from the slug); a team over the sheet's limits (60
   players, 20 staff, 4 guardians per player) has no paged PDF, only the CSV; the match sheet button is hidden while a
   match has no roster; a match of a team core no longer knows answers 404; game prints "Hoops Academy" until the
@@ -707,6 +757,57 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   allows it and the server decides.
 
 ### Security (from `docs/security/review-2026-11.md`)
+- **Threat-model findings left open by the eleventh round** (decisions 122, 128, 129; ratings on the ADR-0077 scale;
+  status per model in `docs/security/threat-model.md`, `agentic-threat-model.md`, `privacy-threat-model.md`):
+  - **TM-06 (Low)**: the Gateway's HTTP listener serves every route with TLS on (no redirect, no HSTS), and the cloud
+    opens :80. Joins the cloud slice's "no HTTP-to-HTTPS redirect" (Infra).
+  - **TM-09 (Low)**: Postgres admits every pod of the namespace; no client sets `sslmode` (TLS use to verify on kind).
+  - **TM-10 (Low)**: the collector's logs pipeline skips `strip-ids`, and Grafana gives anonymous viewers edit
+    (`GF_USERS_VIEWERS_CAN_EDIT=true`); the log content joins P-07.
+  - **TM-12 (Low)**: pdf-service has no render timeout or queue bound, and core holds a DB transaction during the call
+    (same as the "PDF leftovers" item under Product).
+  - **TM-13 (Low)**: no `SECURITY.md` (private vulnerability reporting), CODEOWNERS or signed commits in a public
+    repository (CODEOWNERS also below, with `guarded-paths`).
+  - **TM-14 (Low, to verify)**: a client `X-Forwarded-For` may become the IP in Keycloak's events behind the Gateway;
+    check on kind.
+  - **AG-15 (Low)**: connectors unrelated to the build are loaded into build sessions (a project-level deny, reach to
+    verify).
+  - **AG-16 (Low, to verify)**: the orchestrator's persistent memory sits outside the repository (keep it to
+    pointers, diff it at close-out).
+  - **P-15 (Low)**: exception events on server spans keep the message (game's ids); the same as "Ids in exception
+    messages on spans" below.
+  - **TM-07 (Medium, accepted by decision 39; decision 128)**: no required second factor; revisit before real
+    academies.
+- **Residuals of the eleventh round's fixes** (handovers of WP151 to WP154):
+  - **Deploy by digest and verify the signature before a deploy** (TM-08's chart half, decision 129): the `hoops-lib`
+    image helper renders `repository:tag`; a `digest` value per image, and `deploy/cloud/install.sh` resolving the
+    commit tag's digest and running `cosign verify` before `helm upgrade`.
+  - **The SBOM referrers are unsigned** (`actions/attest` with `sbom-path`, or `cosign attest --type cyclonedx`).
+  - **`guarded-paths` to `pull_request_target`** once it is on `main` (the base branch's copy judges; itself a
+    guarded change) and **CODEOWNERS** with the owner's required review once agents have their own credential (AG-04,
+    AG-05, decision 126).
+  - **An ask rule for the label**: the hook does not ask before `gh pr edit --add-label guardrails-approved` or `gh
+    label create`, so an agent with the owner's login can set the label itself (WP153 open point; `ASK_RULES` in
+    `.claude/hooks/tenancy-gate.sh`, a guarded path).
+  - **The gate log has no rotation** (`claude-gate.log` in the git common directory, one line per gated or asked
+    command, never committed).
+  - **AG-10's `WP:` commit trailer** and **AG-09's WebFetch allow-list and bot-PR review by diff**: not built.
+  - **AG-02's hook half**: commits and ref moves the gate does not parse (`git commit-tree` + `git update-ref` on a
+    branch other than `main`, `git merge` / `git rebase`, a commit inside a script) stay ungated; the ruleset and the
+    pull request checks cover what reaches `main`.
+  - **AG-08: `pages.yml` still publishes from the push** (documentation only).
+  - **`images` and a re-run CI** (WP153): an images run for a commit whose `ci` was re-run to green fails its
+    `wait-for-ci` and must itself be re-run; `wait-for-ci` holds a runner while it polls (free for a public
+    repository).
+  - **The hook narrows mistakes, not a determined bypass** (WP154, "What a determined bypass still looks like"): a
+    destructive command inside a script or another interpreter, a program name built at run time, `GIT_CONFIG_*` in the
+    environment, a command inside the Podman VM. Heredoc text that looks like a destructive command asks once; a
+    commit message or PR body that mentions a push adds the role check (minutes, not a block).
+  - **P-01..P-13 are not re-rated on the ADR-0077 scale** (WP150): a later revision of the privacy model may do it.
+  - **WP148's "to verify" list**: a consumer's SCRAM login refused a produce on `core.*` on kind; whether the JSON
+    Schema messages stored as the parked reason quote a value; whether kind's CNI and k3s enforce NetworkPolicy; whether
+    a ghcr.io tag can be overwritten by a later run; Envoy's edge-span attributes; whether Postgres connections use TLS
+    (TM-09); TM-14.
 - **Privacy findings P-01..P-13** (WP112, `docs/security/privacy-threat-model.md`, LINDDUN per trust boundary; status
   after the eighth round in its "Status after the eighth round" section). Gate before real academies: P-01..P-05.
   - **P-01 (Medium, gate)**: no erasure, export or "about me" path for a person (GDPR 15/17/20); persons and players
@@ -750,8 +851,8 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   39).
 - **Security logging leftovers** (WP85, WP86, WP120): Keycloak's log and events are not exported over OTLP (Keycloak
   26.8 `opentelemetry-logs` + `telemetry-logs-*`), nor are Envoy's access log and metrics, Redpanda's, CNPG /
-  Postgres', Envoy Gateway's or the operators' logs; no signed SBOM attestation (cosign / `actions/attest-sbom` need
-  `id-token: write` and a signing decision); retention and integrity of shipped logs belong to the environment's
+  Postgres', Envoy Gateway's or the operators' logs; the images are signed with keyless cosign and carry a provenance
+  attestation since WP153 (ADR-0080), but the SBOM referrers are not signed (above); retention and integrity of shipped logs belong to the environment's
   backend (16.4.2; the dev LGTM pod keeps 24 h, WP120).
 - **Edge headers on kind** (WP84, WP100): the chart's Keycloak `ResponseHeaderModifier` (SD-08) is now proven on kind
   (WP100: `Permissions-Policy`, COOP, CORP on discovery, auth and token); the chart pins `Host` only when
@@ -771,20 +872,24 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   `SessionSettingsRepository`, and its six call sites (ADR-0026, ADR-0028, ADR-0029) are accepted one by one again
   (2c47222f, after WP128 moved the `set_config` statements into that helper); the three paged-query builders' SQL
   acceptances became one on common's `PagedQuery` (WP137).
-- **ZAP 40018 on core's audit export, seen once** (ninth round): `e2e` run 45235457191 on 2c47222f failed on a High
-  "SQL Injection" alert for `/api/core/audit-events:export?...&to=to+AND+1%3D1+--+...`, which `.zap/api-core.conf` does
-  not accept; the next runs did not raise it. Most likely the same differential false positive as the accepted one on
-  `/platform/academy-requests` (core binds every parameter), but nobody checked; accept it with a date if it recurs.
-- **Ids in exception messages on spans** (orchestrator's Tempo proof at the WP143 merge, 2026-11-24): three server
+- **ZAP 40018 at its cause** (fix PR #27, 7e76fae3): the compose nginx export brake (10/min per client) answers 429 to
+  part of ZAP's boolean SQL-injection probes on core's two audit exports, and ZAP reads the different answer as an
+  injection. Accepted with two dated lines in `.zap/api-core.conf` (expire 2027-05-29). Lifting the brake for the ZAP
+  step (or for the scan's client) would remove these acceptances, and the older ones on academy requests and the
+  finance exports, at their cause.
+- **The Envoy Gateway's own 429** may lack the security headers that the compose nginx's 429 now carries (fix PR #27):
+  not verified on kind.
+- **Ids in exception messages on spans** (P-15 since WP150; orchestrator's Tempo proof at the WP143 merge, 2026-11-24): three server
   spans of game-service carry an exception event whose message holds an id ("Match <uuid> not found", "Player <uuid>
   not found", `NotFoundException`). Pre-existing and outside the database spans (which carry no value). Open question
   for P-11 / ADR-0043: are ids in exception messages acceptable on spans, or do the messages lose the id? Also
   untested (WP143): a driver or server message that echoes refused input could reach a Java exception event.
 - **ZAP API scan as a member** (WP83): the scan signs in as the super admin, who is in no academy, so tenant endpoints
   stop at 404/400; a member token with `X-Tenant-Id` (an e2e-created admin) would reach the academy logic.
-- **SAST drift** (WP83): the Semgrep registry rulesets (`p/java`, `p/owasp-top-ten`) are fetched at run time, so the
-  weekly runs can report new results on old code; Semgrep logs 9 partial-parse warnings (workflow `run:` blocks, a
-  Dart mock, a shell file).
+- **SAST drift** (WP83): since WP152 the four Semgrep registry rulesets are fetched against pinned SHA-256
+  (`.semgrep/registry-rules.txt`), so new rules arrive only with the weekly bump PR (Resolved); still open: Semgrep logs
+  9 partial-parse warnings (workflow `run:` blocks, a Dart mock, a shell file), and the CodeQL bundle still changes
+  under the weekly run.
 - **Keycloak master realm CSP** (WP57): the master realm (admin console, local only with `HOOPS_EXPOSE_KC_ADMIN=true`)
   keeps Keycloak's default CSP, so a local ZAP run with the console exposed reports it.
 - **Offline end-session** is skipped, not queued (SSO session lives until its 4 h idle timeout) — accepted, ADR-0019.
@@ -865,8 +970,8 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
 - **pdf-service and finance-service tooling gaps** (WP111, WP118, WP119; ADR-0052, ADR-0055): no mutation testing for
   Rust (`cargo-mutants` candidate) or Go (`gremlins` candidate), so `docs/quality/mutation.md` covers Java and Dart
   only; no repository Semgrep rule for Rust; OWASP dependency-check has no Rust analyser (`cargo deny` and Trivy
-  instead); CodeQL for Rust and Go runs in CI only; the `pdf.Containerfile` and `finance.Containerfile` base pins are
-  bumped by hand (not in `scripts/bump_pins.py`); `just diagrams` covers core, game and athlete only (finance's model
+  instead); CodeQL for Rust and Go runs in CI only; the `pdf.Containerfile` and `finance.Containerfile` base digests are
+  `scripts/bump_pins.py` entries since fix PR #25 (2026-11-29); `just diagrams` covers core, game and athlete only (finance's model
   is in ADR-0056, no generated page).
 - **finance replica housekeeping** (WP118, WP119, WP131): no replica lag metric (`hoops_roster_replica_lag_seconds`;
   the kind smoke uses the consumer group lag); `parked_event` has no retention in finance (no `inspected_at`, and the
@@ -919,10 +1024,10 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
 ### Infra, CI, e2e
 - **`e2e` in CI needed three attempts on d6539fc6** (2026-11-25, run 45445935916; neither cause is in the round's
   changes): (1) `just up` failed in `redpanda-topics.sh` with `lookup redpanda: i/o timeout` right after the
-  container turned healthy: the script could retry `rpk` a few times. (2) ZAP reported High 40018 "SQL Injection"
-  on `/platform/audit-events:export?from=...`: its boolean probe got `429 Too Many Requests` from the rate limit and
-  read the different answer as injection. `from` is parsed (`AuditDtos.filter`), never concatenated. To decide: raise
-  or lift the rate limit for the scan's caller, or teach the gate to drop a 40018 whose evidence response is a 429.
+  container turned healthy: the script could retry `rpk` a few times. (2) ZAP's High 40018 on
+  `/platform/audit-events:export`: resolved by fix PR #27 (accepted until 2027-05-29, the 429 carries the security
+  headers; "ZAP 40018 at its cause" under Security). Still open: (1), and `podman logs hoops-nginx` in the e2e
+  workflow's "Service logs on failure" step (the proxy's answers are not in the job's logs today).
 - **PostgreSQL 19 leftovers** (WP144, ADR-0073): CloudNativePG 1.30.2 and Keycloak 26.8.2 do not list 19 yet and
   Flyway 12.0.0 warns ("newer than the version Flyway has been verified with"); none refuses it. When CloudNativePG
   1.31 (about 2026-12-01), a Keycloak or a Flyway release lists 19, update ADR-0073's table. The CloudNativePG path
@@ -937,8 +1042,8 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   Afterwards: narrow the deliberately broad RAM policy (`ecs:*` / `vpc:*` in the region) from ActionTrail. Limits of
   the slice: one node, no HA, no backups; a self-signed certificate (browser warning, no service worker, so no offline
   mode) and no HTTP-to-HTTPS redirect; SSH and the Kubernetes API open to `admin_cidrs`, SSH host key trusted on first
-  use; dev users and Mailpit on a public host. Smaller: the Envoy Gateway chart and the CNPG manifest pinned by version,
-  not digest (as on kind); `seed-users.sh` and `smoke.sh` read `.env` only, not `ENV_FILE`; Trivy has no Alibaba Cloud
+  use; dev users and Mailpit on a public host. Smaller: the Envoy Gateway chart pinned by version, not digest (as on
+  kind; the CNPG manifest is checked against a SHA-256 since WP152); `seed-users.sh` and `smoke.sh` read `.env` only, not `ENV_FILE`; Trivy has no Alibaba Cloud
   checks (the security assertions live in `tofu test`), Checkov is optional and not in CI. Later slices: TLS
   certificates (cert-manager / Let's Encrypt), real SMTP, CloudNativePG backups to object storage, External Secrets
   against a real store, real users. Before real academies use a public deployment: minors' health data on the
@@ -959,19 +1064,25 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   mapping in `docs/runbooks/local-stack.md`); a full run takes 1.5–4 minutes (Keycloak logins, gateway rate limit). WP123's finance demo
   data (`ensure_finance`) ran on compose after 9bb4bdb2 (a `-0` day offset that BSD `date` rejects had failed it on
   macOS): created once, then idempotent.
-- **Tenancy-gate hook, accepted false positives** (WP93, orchestrator ee5f64cc): an unquoted `echo git commit` and a
-  heredoc with unbalanced quotes still run the isolation check (unsure cases gate, by choice). The hook that gates a
-  session is the one configured at its start.
-- **Tenancy-gate hook checks the session's checkout, not the commit's worktree** (WP118, WP119, orchestrator note of
-  2026-11-16): the Claude Code hook runs `just isolation-check` in the session's working directory (the main
-  checkout), so an agent committing in its worktree gates `main`'s tree, not its branch. WP118 to WP123 ran the
-  isolation and role checks by hand in their worktrees. Make the hook follow the worktree of the `git commit` (`git
-  -C`, `cd` in the command) or document running the checks there. Ninth round: agents of WP126–WP139 again ran both
-  checks by hand; a `git commit` inside a helper script is not seen by the hook at all (WP128's commits 9c001434 to
-  a45475a6; `wp-round` Traps), and under load the hook's Keycloak start timed out several times (WP127, WP128, WP135).
-  Tenth round: WP143, WP144 and WP145 ran both checks by hand in their worktrees; the hook timed out under load in
-  WP142, and once failed in the main checkout while WP146's kind cluster ran (its Keycloak Testcontainer not ready in
-  time; passed once the cluster was gone).
+- **Tenancy-gate hook, accepted false positives** (WP93, orchestrator ee5f64cc, WP154): an unquoted `echo git commit`
+  and a heredoc with unbalanced quotes still run the isolation check (unsure cases gate, by choice); a commit message
+  or PR body that mentions a push adds the role check, and heredoc text that looks like a destructive command asks
+  once. The hook that runs is the main checkout's copy, as configured at the session's start. A `git commit` inside a
+  helper script is still not seen (WP128). Under load the isolation check's Testcontainers start can time out: the
+  eleventh round's gate log has three `isolation-check failed` blocks, each followed by a pass at the same commit;
+  WP153 names a Postgres Testcontainer timeout under load, WP151's two are not explained (to verify).
+- **Chart 0.16.0 leftovers** (WP151, ADR-0079): the migrations' init containers and the egress policies are proven
+  only by fresh `up.sh --deploy --from-host` installs on kind (smoke 68 checks) and the chart tests; **not run**:
+  `up.sh --deploy --eso`, Tilt, the cloud install, and an upgrade from chart 0.15.0 (it rolls the four services, and
+  Keycloak and pdf-service once). On kind only the database was probed as an allowed egress target: core's own calls to
+  game / athlete usage, pdf-service and SMTP and Keycloak's to Mailpit are rendered and chart-tested, not exercised. The
+  cloud render keeps Kubernetes' 600 s progress deadline (kind has 900 s); a fresh node can need longer. `just
+  db-role-check` does not look at the chart's serving pods: `deploy/helm/tests/run.sh`'s "no serving container names a
+  migrator credential" could join that gate (`scripts/hooks`, a guarded path). `finance-service migrate` logs nothing
+  while it waits and says "database not reachable" also for a refused password (one line per failed attempt with the
+  error class). A real SMTP relay, platform collector or managed database needs an `egress.extra` rule
+  (`docs/runbooks/release.md`). A fresh kind install takes about 11 minutes on this network (images pulled one at a
+  time).
 - **Chart leftovers** (WP100, WP111, WP118, WP120, WP136, WP139, WP144, WP146): chart 0.15.0 (library chart `hoops-lib`)
   was proven on kind only with `smoke.sh` (57 checks: WP139; WP144 on PostgreSQL 19.0; WP146 on a quiet VM after
   its probe changes); WP136's own proof never reached a Ready stack on the loaded VM; `up.sh --eso` not run since.
@@ -1028,6 +1139,21 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
   passive ZAP baseline stays in `ci.yml` (CI-08, ADR-0045); the `podman build` lines of `images.yml` and
   `scripts/build-images.sh` differ (tags, build args) and web / pdf / finance are not one matrix; the `bump-pins` PR
   still lists the Trivy tag of `ci.yml` as a hand bump (workflow file).
+- **Supply-chain residuals** (WP152, ADR-0068 amendment, TM-04, TM-05): `apk upgrade` and the nginx.org package in
+  `web.Containerfile` fetch signed packages at build time (the pinned base still carries fixable HIGH CVEs, so the
+  Trivy gate needs them); the Envoy Gateway and ESO charts are pinned by version only (Envoy's would need a digest form
+  in `platform.sh` and a chart kind in the bump; ESO is in `deploy/kind/up.sh`); Maven's `-C` does not re-verify
+  artifacts already in a local repository; generated Dart client packages have no lock file (`gen-api.sh`); the Trivy
+  pin in `ci.yml` is bumped by hand; `setup-flutter` downloads the 1.5 GB Flutter archive per job (no SDK cache); a
+  Semgrep ruleset that changes upstream stops `semgrep` on every pull request until the weekly bump PR (by design);
+  `cirruslabs/flutter`'s last tag is older than `pubspec.lock` needs, so `WEB_SOURCE=flutter` cannot build the app.
+- **`infra/compose/README.md` gives the volume reset unmarked** (WP154 open point): line 43 shows `podman volume rm
+  hoops_pgdata-19` without saying it is the owner's step, unlike the runbooks that WP154's test keeps marked.
+- **Transient CI failures of the eleventh round**: `ci` on c5459555 (run 46224081171) needed a re-run: Maven Central
+  answered HTTP 403 for the SpotBugs plugin pom before any test ran (not caused by the `-C` checksum policy,
+  orchestrator's note). Not transient, and a lesson: `e2e` 46191161436 on ecadda31 failed on ZAP 40018 in the
+  "ZAP API scans" step; the orchestrator first called it a flake and merged PR #25 on a green re-run, and it recurred
+  on `main` (cause and fix: PR #27). A red security check is investigated before a re-run counts.
 - **Transient CI failures of the ninth round** (no code involved, green on the next push): Maven Central download
   failures in `ci` `backend` on 498519fb (spotbugs-maven-plugin pom, run 45229849934), `images` athlete on beaaffaf
   (quarkus-bom, 45249223638), `ci` `trivy-fs` on 2195fa03 (quarkus-bom, 45308886563), `ci` `zap-baseline` on fe792e33
@@ -1088,6 +1214,39 @@ and Medium findings get a fix, the rest become open items. The docs pass closes.
 - **[v2]** Push notifications, native images, Pact broker.
 
 ## Resolved
+Eleventh round (WP148–WP154 and two fixes, 2026-11-28 and 2026-11-29; decisions 119–130; each line names the finding
+or open item it closed):
+- WP148, WP149, WP150 (decisions 119–121): **the threat models brought up to date**: the STRIDE model covers the system
+  as built (boundaries 7–11, ratings, four attack chains, TM-01..14); a MAESTRO model of the agent-driven build system
+  (`docs/security/agentic-threat-model.md`, AG-01..16); ADR-0077 (method: STRIDE, LINDDUN, MAESTRO, PASTA's rating and
+  chains, VAST's keep-current rule in the Definition of Done and the round close-out); the privacy model's §9 and §10
+  rewritten as built (P-14, P-15).
+- WP151 (decision 122): **TM-01** serving pods held their schema's migrator password: now an init container `migrate`
+  alone reads it (ADR-0079); **TM-02** no egress policy for core, game, athlete and Keycloak: now DNS plus a list per
+  service. Chart 0.16.0; kind smoke 68 checks.
+- WP152 (decision 122): **TM-04** floating images, tools and installs; **TM-05** wrapper, Maven checksums, pub lock
+  file, Semgrep rules; **AG-12** pre-commit revs, docs requirements: digests, checksums and `--enforce-lockfile`, each a
+  `scripts/bump_pins.py` entry (ADR-0068 amendment). Also the "SAST drift" item's registry part (rulesets pinned by
+  SHA-256). Residuals under "Infra, CI, e2e".
+- WP154 (decisions 125–127): **AG-01** (hook half) and the open item "Tenancy-gate hook checks the session's checkout,
+  not the commit's worktree" (eighth to tenth rounds): the hook gates the checkout the git command acts on and blocks
+  one it cannot tell; **AG-14** no `jq` blocks; **AG-07** destructive commands ask the owner (`ASK_RULES`); **AG-10**
+  gate log `claude-gate.log`; **AG-03 = TM-11** gitleaks without the `docs/` and `.claude/skills/` path allow-list;
+  **AG-11** checksums of the vendored skills; **AG-09** "Tool output is data" in `work-package`; **AG-13** pull request
+  flow in `wp-round`; **P-14** `pg-major-move.sh --clean-up` (ADR-0078). AG-05's runbook written (the token is the
+  owner's), AG-06's settings lines proposed.
+- WP153 (decisions 122, 125, 129): **AG-01** (CI half) job `keycloak-it`; **AG-02 / AG-08 / TM-03** (CI half)
+  `images.yml` waits in `wait-for-ci` for green `ci`, `codeql`, `semgrep`; **TM-08** (signature half) keyless cosign and
+  SLSA provenance for every pushed digest; **AG-04** (tripwire) workflow `guarded-paths` with the owner's label
+  (ADR-0080). The FOLLOW-UPS item "no signed SBOM attestation" is half done (images signed, SBOMs not).
+- Fix PR #25 (ecadda31): **distroless digests after CVE-2026-124851** (libzstd1 HIGH made `images` job `pdf` red on
+  da844937, run 46183076135): java25, cc and static digests moved; `bump_pins.py` now tracks `cc-debian13` and
+  `static-debian13` too.
+- Fix PR #27 (7e76fae3): **"ZAP 40018 on core's audit export, seen once"** (ninth round) and half of "`e2e` needed
+  three attempts on d6539fc6": the cause is the compose nginx export brake answering 429 to part of ZAP's boolean
+  probes; two dated 40018 acceptances in `.zap/api-core.conf` (expire 2027-05-29), and nginx's own 429 now carries the
+  deny pages' security headers (it had none: ZAP 10038, 10063).
+
 Tenth round (WP142–WP146, 2026-11-24 and 2026-11-25; decisions 114–118; each line names the open item it closed):
 - WP144 (decisions 114, 115): **PostgreSQL 19** (owner's wish of 2026-11-24): PostgreSQL 19.0 everywhere
   (`postgres:19.0-trixie` in compose, the test harnesses and `images.yml`; CloudNativePG `19.0-minimal-trixie` in the
