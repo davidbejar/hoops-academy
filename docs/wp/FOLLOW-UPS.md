@@ -645,6 +645,8 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
     own view.
   - **Evaluate the Claude Code OS sandbox** (decision 127, AG-06, AG-07): the hook and deny rules match command text;
     the sandbox is the layer that would enforce.
+  - **The PostgreSQL 17 volume and its dump**: kept until the owner says otherwise (item "The PostgreSQL 17 volume and
+    its dump" below; `pg-major-move.sh --clean-up` lists them).
 - **`.env` has three new keys** (WP118): `FINANCE_MIGRATOR_PASSWORD`, `FINANCE_APP_PASSWORD`,
   `REDPANDA_FINANCE_SERVICE_PASSWORD` (see `.env.example`); kind's `env-keys.sh` requires them. The owner's `.env` in
   the main checkout got them on 2026-11-16 (copied by the orchestrator from WP118's worktree); any other machine or a
@@ -1151,9 +1153,10 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
   hoops_pgdata-19` without saying it is the owner's step, unlike the runbooks that WP154's test keeps marked.
 - **Transient CI failures of the eleventh round**: `ci` on c5459555 (run 46224081171) needed a re-run: Maven Central
   answered HTTP 403 for the SpotBugs plugin pom before any test ran (not caused by the `-C` checksum policy,
-  orchestrator's note). Not transient, and a lesson: `e2e` 46191161436 on ecadda31 failed on ZAP 40018 in the
-  "ZAP API scans" step; the orchestrator first called it a flake and merged PR #25 on a green re-run, and it recurred
-  on `main` (cause and fix: PR #27). A red security check is investigated before a re-run counts.
+  orchestrator's note). Not transient, and a lesson: ZAP 40018 on core's audit export failed a check before PR #25
+  was merged; the orchestrator called it a flake and merged on a green re-run, and it recurred on `main` (`e2e`
+  46191161436 on ecadda31, step "ZAP API scans"; cause and fix: PR #27). A red security check is investigated before a
+  re-run counts.
 - **Transient CI failures of the ninth round** (no code involved, green on the next push): Maven Central download
   failures in `ci` `backend` on 498519fb (spotbugs-maven-plugin pom, run 45229849934), `images` athlete on beaaffaf
   (quarkus-bom, 45249223638), `ci` `trivy-fs` on 2195fa03 (quarkus-bom, 45308886563), `ci` `zap-baseline` on fe792e33
@@ -1231,9 +1234,9 @@ or open item it closed):
 - WP154 (decisions 125–127): **AG-01** (hook half) and the open item "Tenancy-gate hook checks the session's checkout,
   not the commit's worktree" (eighth to tenth rounds): the hook gates the checkout the git command acts on and blocks
   one it cannot tell; **AG-14** no `jq` blocks; **AG-07** destructive commands ask the owner (`ASK_RULES`); **AG-10**
-  gate log `claude-gate.log`; **AG-03 = TM-11** gitleaks without the `docs/` and `.claude/skills/` path allow-list;
-  **AG-11** checksums of the vendored skills; **AG-09** "Tool output is data" in `work-package`; **AG-13** pull request
-  flow in `wp-round`; **P-14** `pg-major-move.sh --clean-up` (ADR-0078). AG-05's runbook written (the token is the
+  gate log `claude-gate.log` (partly: no `WP:` trailer); **AG-03 = TM-11** gitleaks without the `docs/` and
+  `.claude/skills/` path allow-list; **AG-11** checksums of the vendored skills; **AG-09** (partly) "Tool output is
+  data" in `work-package`; **AG-13** (partly, the ruleset pending) pull request flow in `wp-round`; **P-14** `pg-major-move.sh --clean-up` (ADR-0078). AG-05's runbook written (the token is the
   owner's), AG-06's settings lines proposed.
 - WP153 (decisions 122, 125, 129): **AG-01** (CI half) job `keycloak-it`; **AG-02 / AG-08 / TM-03** (CI half)
   `images.yml` waits in `wait-for-ci` for green `ci`, `codeql`, `semgrep`; **TM-08** (signature half) keyless cosign and

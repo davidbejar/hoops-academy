@@ -313,9 +313,9 @@ project, not a commercial product (ADR-0025).
 - **Images wait for CI and are signed** (WP153): `images.yml`'s `wait-for-ci` job passes only when the commit's push
   runs of `ci`, `codeql` and `semgrep` on `main` are green; then every pushed digest is signed (keyless cosign) and
   attested. An images run for a commit whose `ci` was re-run to green fails and must be re-run itself.
-- **A red security check is investigated before a re-run counts** (eleventh round): ZAP 40018 on ecadda31 was first
-  taken for a flake, a re-run passed and PR #25 was merged, and it recurred on `main` (cause: the compose export
-  brake's 429; fix PR #27).
+- **A red security check is investigated before a re-run counts** (eleventh round): ZAP 40018 on core's audit export
+  failed a check before PR #25 was merged, was taken for a flake, a re-run passed and PR #25 was merged; it recurred
+  on `main` (`e2e` 46191161436 on ecadda31; cause: the compose export brake's 429; fix PR #27).
 - **Agents' worktrees have no usable `.env` for the shared compose database**: a worktree `.env` built from
   `.env.example` is refused by Postgres (`core_app`, `finance_app` password authentication failed), and agents were
   told not to copy the main checkout's values. So real calls against compose (the journey, pdf-service, the seed) run

@@ -271,7 +271,7 @@ Checked against `main` at 59c504c0 (ADR-0077's keep-current rule; the round's me
 | Where | Change |
 |---|---|
 | §4 I, retention table, P-14 | **P-14 fixed** (WP154, ADR-0078): the runbook keeps a major move's copies 14 days, `scripts/pg-major-move.sh --clean-up` lists them and `--remove` removes them only at a terminal, by the owner. Open for real academies: a backup and retention ADR. The owner's PostgreSQL 17 volume and dump are kept on purpose until the owner says otherwise |
-| §4 (who holds the migrator password) | Since WP151 (ADR-0079) only the `migrate` init container of each service reads its schema's migrator password; the serving process has its app role only. Fewer places hold a credential that bypasses RLS on every personal-data store |
+| §4 (who holds the migrator password) | Since WP151 (ADR-0079) only the `migrate` init container of each service reads its schema's migrator password; the serving process has its app role only. Fewer places hold the table owner's credential, which can turn RLS off on every personal-data store of its schema |
 | §8, P-15 | Unchanged: **P-15 open** (Low), the same as the FOLLOW-UPS item "Ids in exception messages on spans" |
 | §7 | The note on the boundary number now matches the STRIDE model (7) |
 | Not changed | §1 to §3, §5, §6, §9, §10 (no product code changed in the round); P-01 to P-13 (not re-rated on the ADR-0077 scale, an open item) |
