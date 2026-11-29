@@ -37,8 +37,8 @@ project, not a commercial product (ADR-0025).
     orchestrator recorded them; the commits are on `main` in that order.
   - Findings after the round (status per model): TM-01..14: 6 fixed (TM-01, 02, 03, 04, 05, 11; TM-03 with the
     ruleset of 2026-11-29), 1 partly (TM-08 deploy by digest open), 6 open Low (TM-06, 09, 10, 12, 13, 14), TM-07 accepted (decision 39).
-    AG-01..16: 7 fixed (AG-01, 03, 07, 11, 12, 13, 14), 5 partly (AG-02, 04, 08, 09, 10), 2 pending the owner (AG-05
-    token, AG-06 deny lines), 2 open Low (AG-15, 16). P-14 fixed, P-15 open (Low).
+    AG-01..16: 7 fixed (AG-01, 03, 07, 11, 12, 13, 14), 6 partly (AG-02, 04, 06, 08, 09, 10; AG-06 since the deny
+    rules of 2026-11-29), 1 pending the owner (AG-05 token), 2 open Low (AG-15, 16). P-14 fixed, P-15 open (Low).
   - New ADRs 0077–0080; amended ADR-0068 (WP152) and, in WP155, ADR-0036, ADR-0037, ADR-0043, ADR-0045 (dated lines
     that correct drift against the code).
   - Contract versions unchanged since the ninth round: **core 3.7.0, game 2.4.0, athlete 3.0.0, common 1.1.1, pdf
@@ -88,8 +88,8 @@ project, not a commercial product (ADR-0025).
   - **Flutter**: `flutter test` **1,958 passed** (WP152, with `pub get --enforce-lockfile`).
   - **Mutation**: unchanged (WP137 the last run: common 486/487, core 920/921, game 505/507, athlete 620/620);
     `docs/quality/mutation.md`.
-  - **Gates and scripts**: Python tests of `scripts/tests` **254 OK, 1 skipped** (WP155's run on the merged tree;
-    WP153 reported 246); `scripts/hooks/tenancy-gate.test.sh` **229/229** (WP154, macOS); `deploy/helm/tests/run.sh`
+  - **Gates and scripts**: Python tests of `scripts/tests` **258 OK, 1 skipped** (2026-11-29 guardrail follow-ups;
+    WP155 254, WP153 246); `scripts/hooks/tenancy-gate.test.sh` **250/250** (2026-11-29 guardrail follow-ups, macOS; WP154 229); `deploy/helm/tests/run.sh`
     ALL CHART TESTS PASSED, **272 ok** (WP151); `just isolation-check` 6 Java + 4 Go and `just db-role-check` 13 + 2
     (WP151, by hand; the commit hook now runs the isolation check in each worktree, see the gate log below); `just
     docs-build` no issues (WP155).
@@ -232,7 +232,8 @@ project, not a commercial product (ADR-0025).
    (`docs/runbooks/postgresql-major.md`), kept until the owner says otherwise. Since WP154 (P-14)
    `scripts/pg-major-move.sh --clean-up --out ~/hoops-backups/pg17` lists them with their age, and `--remove` removes
    them only with the words typed by the owner at a terminal (the hook asks too; the runbook says 14 days after a move).
-   `podman volume rm hoops_pgdata` deletes the way back, not the live database (`hoops_pgdata-19`).
+   `podman volume rm hoops_pgdata` deletes the way back, not the live database (`hoops_pgdata-19`). On 2026-11-29 the
+   owner confirmed they stay: the owner has not run the application since the upgrade.
 8. **More vCPUs for the Podman VM** (WP146, ADR-0076): a fresh kind install beside a build at a VM load of 50 or more
    misses helm's 15 minutes on the 2-vCPU VM. `podman machine set --cpus` stops the owner's stack: the owner's call.
    Until then do not build while `up.sh --deploy` runs.
@@ -255,22 +256,18 @@ project, not a commercial product (ADR-0025).
 14. **The label `guardrails-approved`** (ADR-0080): the owner sets it on every pull request that touches `.claude/**`,
     `scripts/hooks/**`, `.github/**`, `.gitleaks.toml`, `.pre-commit-config.yaml`, `.mcp.json` or a `CLAUDE.md`, as the
     last step before the merge (a later push, rebase or label change needs it again). Dependabot Actions PRs and
-    `bump-pins` PRs that move a pin under `.github/` included.
+    `bump-pins` PRs that move a pin under `.github/` included. Since 2026-11-29 the hook asks before a command sets
+    the label or makes labels (`gh-guardrails-label`), and `wp-round` Mechanics 4.6 has the step.
 15. **The agent token** (AG-05, decision 126): create the fine-grained token of `docs/runbooks/agent-credentials.md`;
-    not created. Until then agents act with the owner's admin `gh` login and could set the label themselves.
-16. **`.env` deny lines for `.claude/settings.json`** (AG-06, decision 127): not applied, undecided. WP154 proposed six
-    lines; the orchestrator recommends only `Read(//**/.env)` plus a rule for the dump directory, without the
-    `!.env.example` carve-out and the two `--no-verify` / `-n` Bash rules (the hook asks for those). WP154's line names
-    `~/hoops-pg17-dump`, which does not exist: the dump is at `~/hoops-backups/pg17`. The pull request needs the
-    owner's label (14).
-17. **Audit finding 18** (undecided): the `clean-code` skill allows a self-granted test-first exception; the
-    `test-driven-development` skill and `CLAUDE.md` rule 1 do not.
-18. **Signature check on the owner's machine**: `docs/runbooks/release.md` section 3 runs cosign from its pinned image
+    not created. Until then agents act with the owner's admin `gh` login; the hook asks before the label commands it
+    can read, but another way to set the label (the web, a script) stays open to them.
+16. **Signature check on the owner's machine**: `docs/runbooks/release.md` section 3 runs cosign from its pinned image
     with `podman run`, so no local install is needed; `gh attestation verify` needs only `gh`. A local `cosign`
     (`brew install cosign`, not installed today) is an alternative, not a requirement.
-19. **To verify**: whether the hook's "ask" prompt reached the owner for the orchestrator's `git push
+17. **To verify**: whether the hook's "ask" prompt reached the owner for the orchestrator's `git push
     --force-with-lease` (gate log 2026-11-29T04:19Z); the prompts for WP151's kind deletions did. Also: evaluate the
-    Claude Code OS sandbox (decision 127).
+    Claude Code OS sandbox (decision 127, AG-06): the settings' deny rules of 2026-11-29 (`Read(//**/.env)`,
+    `Read(~/hoops-backups/**)`) stop the Read tool, not `cat .env` in an agent's shell.
 
 ## Working conventions learned the hard way
 - **Parallel sessions and rounds of work packages:** follow `.claude/skills/wp-round` (one worktree per session or WP
@@ -328,7 +325,7 @@ project, not a commercial product (ADR-0025).
   refuses to start (history without files, WP119), like Flyway without `QUARKUS_FLYWAY_IGNORE_MIGRATION_PATTERNS` for
   the Java services; branch binaries of finance should not migrate the shared database before their merge.
 - **`git commit --no-verify`**: the session's permission check refuses it (local settings) and the hook asks the owner
-  (rule `git-no-verify`); the committed deny rules are the owner's open decision (Pending 16). Agents commit with a
+  (rule `git-no-verify`); the owner chose no committed Bash deny rule for it (ADR-0078 amendment of 2026-11-29). Agents commit with a
   plain `git commit` and explicit paths after `gitleaks protect --staged`; the pre-commit hooks then run, and their
   whitespace fixers can trim generated Dart files (re-add and commit again). gitleaks scans `docs/` and the skills too
   since WP154: write digests and tokens abbreviated in Markdown.
@@ -347,7 +344,7 @@ project, not a commercial product (ADR-0025).
   `TestCrossTenant*` tests); before `git push`, `just db-role-check` (also finance's Go role tests), each in the
   checkout the command acts on (above). It parses the command; by choice an unquoted `echo git commit` and a heredoc
   with unbalanced quotes still gate, and a commit message that mentions a push adds the role check. `--no-verify` does
-  not skip it; commits made in a terminal are not gated. `just test-hooks` runs its case table (229 cases since WP154).
+  not skip it; commits made in a terminal are not gated. `just test-hooks` runs its case table (250 cases since 2026-11-29).
 - **Load on the 2-CPU, 8 GB Podman VM.** Four parallel builds hold, but under load the hook's isolation check can time
   out or its Keycloak Testcontainer start late (retry once a build or a kind cluster has finished; never bypass it), a parallel build can take a fixed port (WP119: "Port already
   bound: 8081"; re-run the module with `-Dquarkus.http.test-port=0`), and on kind liveness probes restart services at
