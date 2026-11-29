@@ -4,8 +4,10 @@
 - AG-11: every vendored third-party skill folder has a checksum in .claude/skills/THIRD_PARTY_SKILLS.md, and the folder
   still matches it.
 - AG-07: a runbook line that removes the database volume says it is the owner's step.
+- AG-06: .claude/settings.json denies reads of `.env` files and of the backup directory, not of `.env.example`.
 Run: python3 -I -m unittest discover -s scripts/tests"""
 import hashlib
+import json
 import pathlib
 import re
 import subprocess
@@ -90,6 +92,53 @@ class VendoredSkills(unittest.TestCase):
             actual = folder_digest(folder)
             self.assertEqual(self.recorded.get(folder), actual,
                              f"{folder} changed: re-vet it, then record | `{folder}/` | `{actual}` | in {THIRD_PARTY.name}")
+
+
+def read_rule_regex(rule):
+    """The path pattern of a `Read(…)` permission rule as a regex: `//` = an absolute path, `~/` = the home directory
+    (here /home/u), `**/` = any directories, `*` = within one path segment."""
+    pattern = rule[len("Read("):-1]
+    pattern = "/" + pattern[2:] if pattern.startswith("//") else pattern.replace("~", "/home/u", 1)
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile(out + r"\Z")
+
+
+class ClaudeSettings(unittest.TestCase):
+    """AG-06 (ADR-0078 amendment of 2026-11-29): the deny rules the owner approved, and none that hides
+    `.env.example` from the agents."""
+    APPROVED = ["Read(//**/.env)", "Read(~/hoops-backups/**)"]
+
+    def setUp(self):
+        self.settings = json.loads((ROOT / ".claude/settings.json").read_text())
+        self.deny = self.settings.get("permissions", {}).get("deny", [])
+
+    def test_the_approved_deny_rules_are_present(self):
+        for rule in self.APPROVED:
+            self.assertIn(rule, self.deny)
+
+    def test_the_hook_stays(self):
+        self.assertIn("PreToolUse", self.settings.get("hooks", {}))
+
+    def test_the_rules_cover_the_env_files_and_the_dump(self):
+        reads = [read_rule_regex(rule) for rule in self.deny if rule.startswith("Read(")]
+        for path in ("/home/u/code/hoops-academy/.env", "/home/u/code/hoops-wt/wp-x/.env",
+                     "/home/u/hoops-backups/pg17/pg_dumpall-hoops-postgres-pg17.sql"):
+            self.assertTrue(any(r.match(path) for r in reads), path)
+
+    def test_the_example_env_file_is_not_denied(self):
+        for rule in self.deny:
+            self.assertNotIn(".env.", rule)
+            if rule.startswith("Read("):
+                self.assertIsNone(read_rule_regex(rule).match("/home/u/code/hoops-academy/.env.example"), rule)
 
 
 class OwnerSteps(unittest.TestCase):
