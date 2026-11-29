@@ -253,7 +253,24 @@ set core's mail keys yet (open item in `docs/wp/FOLLOW-UPS.md`); until it does, 
 | `SMTP_USERNAME` | — | the relay login |
 | `SMTP_PASSWORD` | — | `secretEnv` from a Secret, e.g. `hoops-smtp` key `password` |
 
-Order that matters: Secrets -> CNPG clusters -> Keycloak -> services (Flyway runs on start as `*_migrator`) -> web.
+Migrations and egress (chart 0.16.0, WP151, ADR-0079): core, game, athlete and finance-service migrate in an init
+container `migrate` of their own pod (same image; Quarkus `QUARKUS_INIT_AND_EXIT` with Flyway as `*_migrator`, finance
+`finance-service migrate`); only it reads the `hoops-db-*-migrator` Secret, and the service container starts once it has
+exited 0, with its app role's password only (`QUARKUS_FLYWAY_MIGRATE_AT_START=false`, `FINANCE_MIGRATE_AT_START=false`).
+A failed migration leaves the new pod in `Init:Error` / `Init:CrashLoopBackOff` while the old ReplicaSet keeps serving:
+`kubectl -n hoops logs deploy/<service> -c migrate`. core's migration also reads core's client secret (its Keycloak
+admin client starts before Flyway). The NetworkPolicies of core, game, athlete and Keycloak now limit egress too
+(as pdf-service and finance-service did): DNS (`k8s-app: kube-dns` in `kube-system`), Postgres, Keycloak, Redpanda,
+the collector and each one's peers (core: game, athlete, pdf-service, `mailhog`; game: core, pdf-service; athlete:
+core; Keycloak: `keycloak-db`, `mailhog`). Anything outside the namespace needs a rule in `<alias>.networkPolicy.egress.extra`
+(`keycloak.networkPolicy.egress.extra`), else the connection times out: a real SMTP relay for core and Keycloak (also
+set `smtp: null` in `targets` when Mailpit is gone), a platform collector (`global.observability.otlpEndpoint`), a
+managed database. Example: `--set-json 'core.networkPolicy.egress.extra=[{"to":[{"ipBlock":{"cidr":"192.0.2.10/32"}}],"ports":[{"port":587,"protocol":"TCP"}]}]'`.
+Upgrading from 0.15.0 rolls the four services (pod spec) and Keycloak's policy changes in place. Check:
+`deploy/kind/smoke.sh` sections "migrations" and "egress".
+
+Order that matters: Secrets -> CNPG clusters -> Keycloak -> services (each migrates as `*_migrator` in its init
+container `migrate`, then serves) -> web.
 Services restart a few times on first install until `hoops-db-rw` is ready; they converge by themselves (WP18).
 Database migrations are forward-only; roll back by deploying a compatible previous image or restoring (`backup-restore.md`).
 Run `deploy/kind/smoke.sh core game athlete` (or the equivalent checks) after every deploy; on kind,

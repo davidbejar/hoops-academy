@@ -16,7 +16,7 @@ of the remote secret `hoops` when the chart runs with `externalSecrets.enabled=t
 
 | Kubernetes Secret (namespace `hoops` unless noted) | Type, keys | `.env` key / ESO property | Consumers |
 |---|---|---|---|
-| `hoops-db-core-migrator`, `hoops-db-game-migrator`, `hoops-db-athlete-migrator` | basic-auth, `username` = role, `password` | `<SVC>_MIGRATOR_PASSWORD` | CNPG managed roles of `hoops-db`; each service's Flyway (env `<SVC>_MIGRATOR_PASSWORD`) |
+| `hoops-db-core-migrator`, `hoops-db-game-migrator`, `hoops-db-athlete-migrator` | basic-auth, `username` = role, `password` | `<SVC>_MIGRATOR_PASSWORD` | CNPG managed roles of `hoops-db`; each service's init container `migrate` (env `<SVC>_MIGRATOR_PASSWORD`; the service container does not read it, ADR-0079) |
 | `hoops-db-core-app`, `hoops-db-game-app`, `hoops-db-athlete-app` | basic-auth, `username` = role, `password` | `<SVC>_APP_PASSWORD` | CNPG managed roles; each service's datasource (env `<SVC>_APP_PASSWORD`) |
 | `hoops-db-core-platform` | basic-auth, `username` = `core_platform`, `password` | `CORE_PLATFORM_PASSWORD` | CNPG managed role; core-service platform datasource |
 | `keycloak-db-app` | basic-auth, `username` = `keycloak`, `password` | `KC_DB_PASSWORD` | CNPG `keycloak-db` `bootstrap.initdb.secret` (first bootstrap only); Keycloak `KC_DB_USERNAME`/`KC_DB_PASSWORD` |
