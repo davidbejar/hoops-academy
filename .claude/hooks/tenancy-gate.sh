@@ -27,6 +27,7 @@
 #   gh-delete  gh <anything> delete | delete-asset | remove | rm
 #   gh-api-write  gh api with a method other than GET / HEAD, or with fields or --input and no -X GET
 #   gh-merge-admin  gh pr merge --admin (bypasses required checks)
+#   gh-guardrails-label  gh pr | issue edit --add-label guardrails-approved (or a label expanded at run time), gh label create | edit | clone
 #   pg-copies-remove  scripts/pg-major-move.sh --clean-up --remove (the old volume and the dump, P-14)
 # shellcheck disable=SC1003 # the backslash in '\\' is meant literally
 set -uo pipefail
@@ -223,6 +224,20 @@ ask_git() { # ask_git <literal words>
   esac
 }
 
+adds_approval_label() { # adds_approval_label <literal words>: an --add-label value names guardrails-approved (in any
+  # case, in a comma list) or is expanded at run time, so the label cannot be told (ADR-0080)
+  local w value next=0
+  for w in "$@"; do
+    value=""
+    if [ "$next" -eq 1 ]; then value=$w; next=0
+    else case "$w" in --add-label) next=1 ;; --add-label=*) value=${w#--add-label=} ;; esac; fi
+    [ -n "$value" ] || continue
+    case "$value" in *"$DYN"*) return 0 ;; esac
+    case "$(decode "$value" | tr '[:upper:]' '[:lower:]')" in *guardrails-approved*) return 0 ;; esac
+  done
+  return 1
+}
+
 ask_gh() { # ask_gh <words after gh>
   local w skip=0 method="" fields=0
   local -a rest=()
@@ -238,6 +253,8 @@ ask_gh() { # ask_gh <words after gh>
     "repo edit" | "repo rename" | "repo archive" | "repo unarchive" | "repo deploy-key" | "secret set" | "variable set" | \
       "workflow enable" | "workflow disable") add_ask gh-repo-settings ;;
     "pr merge") if has_word --admin "$@"; then add_ask gh-merge-admin; fi ;;
+    "pr edit" | "issue edit") if adds_approval_label "$@"; then add_ask gh-guardrails-label; fi ;;
+    "label create" | "label edit" | "label clone") add_ask gh-guardrails-label ;;
     api*)
       skip=0
       for w in "$@"; do

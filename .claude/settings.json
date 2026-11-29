@@ -13,5 +13,6 @@
         ]
       }
     ]
-  }
+  },
+  "permissions": { "deny": [ "Read(//**/.env)", "Read(~/hoops-backups/**)" ] }
 }
