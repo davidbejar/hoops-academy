@@ -625,28 +625,22 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
   - **The agent token** (AG-05, decision 126): a fine-grained token for agent sessions per
     `docs/runbooks/agent-credentials.md`; not created. Until then every agent acts with the owner's admin `gh` login,
     which limits AG-02, AG-04 and the label check below.
-  - **`.env` deny lines for `.claude/settings.json`** (AG-06, decision 127): not applied, the owner has not decided.
-    WP154 proposed six lines (handover, "Proposed settings for the owner"); the orchestrator recommends only
-    `Read(//**/.env)` plus a rule for the dump directory, and dropping the `!.env.example` carve-out and the two
-    `Bash(git commit --no-verify …)` / `-n` rules (the hook already asks for those). WP154's proposal names
-    `~/hoops-pg17-dump`, which does not exist: the dump is at `~/hoops-backups/pg17`. The pull request that adds the
-    lines touches `.claude/**` and needs the owner's label.
   - **The label `guardrails-approved`** on every pull request that touches `.claude/**`, `scripts/hooks/**`,
     `.github/**`, `.gitleaks.toml`, `.pre-commit-config.yaml`, `.mcp.json` or a `CLAUDE.md` (ADR-0080), set by the owner
     as the last step before the merge: any later push, rebase or label change makes `guarded-paths` red until the
     owner removes and adds it. This includes Dependabot GitHub Actions PRs and `bump-pins` PRs that move a pin under
-    `.github/` (Trivy, cosign).
-  - **Audit finding 18** (for the owner, undecided): the `clean-code` skill allows a self-granted test-first
-    exception, while the `test-driven-development` skill and `CLAUDE.md` rule 1 do not. Changing either is a guarded
-    path.
+    `.github/` (Trivy, cosign). The step is in `wp-round` Mechanics 4.6; the hook asks before a command sets it
+    (`gh-guardrails-label`, 2026-11-29).
   - **The hook's "ask" prompts reach the owner**: seen and approved for the three kind cluster deletions of WP151's
     agent. **To verify**: whether the prompt reached the owner for the orchestrator's one `git push
     --force-with-lease` (gate log `ask git-force-push asked`, 2026-11-29T04:19Z); the orchestrator saw no prompt in its
     own view.
   - **Evaluate the Claude Code OS sandbox** (decision 127, AG-06, AG-07): the hook and deny rules match command text;
-    the sandbox is the layer that would enforce.
-  - **The PostgreSQL 17 volume and its dump**: kept until the owner says otherwise (item "The PostgreSQL 17 volume and
-    its dump" below; `pg-major-move.sh --clean-up` lists them).
+    the sandbox is the layer that would enforce. The deny rules of 2026-11-29 (`Read(//**/.env)`,
+    `Read(~/hoops-backups/**)`) stop the Read tool, not `cat .env` or another command in an agent's shell.
+  - **The PostgreSQL 17 volume and its dump**: kept; the owner confirmed on 2026-11-29 that they stay, since the owner
+    has not run the application since the upgrade (item "The PostgreSQL 17 volume and its dump" below;
+    `pg-major-move.sh --clean-up` lists them).
 - **`.env` has three new keys** (WP118): `FINANCE_MIGRATOR_PASSWORD`, `FINANCE_APP_PASSWORD`,
   `REDPANDA_FINANCE_SERVICE_PASSWORD` (see `.env.example`); kind's `env-keys.sh` requires them. The owner's `.env` in
   the main checkout got them on 2026-11-16 (copied by the orchestrator from WP118's worktree); any other machine or a
@@ -788,9 +782,6 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
   - **`guarded-paths` to `pull_request_target`** once it is on `main` (the base branch's copy judges; itself a
     guarded change) and **CODEOWNERS** with the owner's required review once agents have their own credential (AG-04,
     AG-05, decision 126).
-  - **An ask rule for the label**: the hook does not ask before `gh pr edit --add-label guardrails-approved` or `gh
-    label create`, so an agent with the owner's login can set the label itself (WP153 open point; `ASK_RULES` in
-    `.claude/hooks/tenancy-gate.sh`, a guarded path).
   - **The gate log has no rotation** (`claude-gate.log` in the git common directory, one line per gated or asked
     command, never committed).
   - **AG-10's `WP:` commit trailer** and **AG-09's WebFetch allow-list and bot-PR review by diff**: not built.
@@ -1028,8 +1019,8 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
   changes): (1) `just up` failed in `redpanda-topics.sh` with `lookup redpanda: i/o timeout` right after the
   container turned healthy: the script could retry `rpk` a few times. (2) ZAP's High 40018 on
   `/platform/audit-events:export`: resolved by fix PR #27 (accepted until 2027-05-29, the 429 carries the security
-  headers; "ZAP 40018 at its cause" under Security). Still open: (1), and `podman logs hoops-nginx` in the e2e
-  workflow's "Service logs on failure" step (the proxy's answers are not in the job's logs today).
+  headers; "ZAP 40018 at its cause" under Security). Still open: (1). (`podman logs hoops-nginx` in the failure step:
+  resolved 2026-11-29, see Resolved.)
 - **PostgreSQL 19 leftovers** (WP144, ADR-0073): CloudNativePG 1.30.2 and Keycloak 26.8.2 do not list 19 yet and
   Flyway 12.0.0 warns ("newer than the version Flyway has been verified with"); none refuses it. When CloudNativePG
   1.31 (about 2026-12-01), a Keycloak or a Flyway release lists 19, update ADR-0073's table. The CloudNativePG path
@@ -1217,6 +1208,22 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
 - **[v2]** Push notifications, native images, Pact broker.
 
 ## Resolved
+Guardrail follow-ups after the eleventh round (the owner's decisions of 2026-11-29; branch
+`chore-guardrail-follow-ups`, ADR-0078 amendment; each line names the open item it closed):
+- **`.env` deny lines for `.claude/settings.json`** (AG-06, decision 127): `Read(//**/.env)` and
+  `Read(~/hoops-backups/**)`, checked by `test_agent_guardrails.py`; WP154's other proposed lines rejected (ADR-0078
+  amendment). AG-06 is partly: the shell path (`cat .env`) and the OS sandbox stay open (Pending user actions).
+- **Audit finding 18**: `clean-code` no longer lets the agent grant itself a test-first exception; it stops and asks
+  the owner (checksum and local-edit note in `.claude/skills/THIRD_PARTY_SKILLS.md`).
+- **An ask rule for the label** (WP153 open point): `gh-guardrails-label` in `.claude/hooks/tenancy-gate.sh` asks before
+  `gh pr | issue edit --add-label guardrails-approved` (or a label expanded at run time) and `gh label create | edit |
+  clone`; the `gh api` forms were already `gh-api-write`. Hook tests 250/250. Not seen: `gh pr create --label`, flags
+  in a variable or through `xargs`, a script.
+- **The label step in `wp-round`**: Mechanics 4.6 names the owner's label as the last step before the merge and the
+  ruleset's refusal of a merge before the 21 required checks are green (never `--admin`).
+- **`podman logs hoops-nginx` in e2e's "Service logs on failure"** (half of "`e2e` needed three attempts on
+  d6539fc6"): a group with the proxy's last 200 lines.
+
 Eleventh round (WP148–WP154 and two fixes, 2026-11-28 and 2026-11-29; decisions 119–130; each line names the finding
 or open item it closed):
 - WP148, WP149, WP150 (decisions 119–121): **the threat models brought up to date**: the STRIDE model covers the system

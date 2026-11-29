@@ -316,6 +316,10 @@ This package changes no control; wave 2 takes the High and Medium findings.
   Instead of a self-declared decision number, an owner action. Limits: agents use the owner's login (AG-05), so an
   agent can set the label itself (`gh pr edit --add-label` does not ask in the hook); `pull_request` runs the pull
   request's own copy of the check. A control once AG-05 is done, with `pull_request_target` or CODEOWNERS.
+  Since 2026-11-29 the hook asks the owner before the label is set or labels are made (rule `gh-guardrails-label`:
+  `gh pr | issue edit --add-label` with the label or a label expanded at run time, `gh label create | edit | clone`;
+  the `gh api` forms are `gh-api-write`). It reads command text only: `gh pr create --label`, flags in a variable or
+  through `xargs`, and a script are not seen.
 
 ### AG-05 — Agents act with the owner's identity, including an admin `gh` login (High 6: L2 × I3)
 - **Evidence.** `gh auth status` (scopes only read): the login every agent's shell uses has the scopes `repo`,
@@ -352,6 +356,10 @@ This package changes no control; wave 2 takes the High and Medium findings.
   (decision 127). On 2026-11-29: **pending owner**, not applied; the orchestrator recommends only `Read(//**/.env)` and
   a rule for the dump directory (`~/hoops-backups/pg17`; the proposal's `~/hoops-pg17-dump` does not exist), without
   the carve-out and the two Bash rules the hook already covers.
+- **Status (2026-11-29, the owner's decision; ADR-0078 amendment): partly.** `.claude/settings.json` denies
+  `Read(//**/.env)` and `Read(~/hoops-backups/**)`; `test_agent_guardrails.py` (`ClaudeSettings`) checks both rules
+  and that `.env.example` stays readable. Remains: the rules stop the Read tool, not `cat .env` or another command in
+  an agent's shell, and the OS sandbox is still to evaluate (decision 127).
 
 ### AG-07 — Destructive commands on the owner's stack and volumes are not blocked (Medium 4: L2 × I2)
 - **Evidence.** Every agent's `podman` lists the owner's five `hoops-*` containers and the volumes `hoops_pgdata-19` and
@@ -478,9 +486,9 @@ one of fixed (package), partly (what remains), open, pending owner.
 | AG-01 | High 6 | **Fixed** (WP154 hook half, WP153 `keycloak-it`) | — (both halves run: the gate log shows the hook in each worktree; `keycloak-it` green on `main`, run 46228186609) |
 | AG-02 | High 6 | **Partly** (WP153 `wait-for-ci`; WP154 the hook asks before a push to or moving `main`) | binding agents needs AG-05 (an admin login can edit the ruleset of 2026-11-29); commits and ref moves the hook does not parse stay ungated |
 | AG-03 | High 6 | **Fixed** (WP154) | Trivy's `.md` gap (gitleaks covers it) |
-| AG-04 | High 6 | **Partly** (WP153 `guarded-paths` with the owner's label) | enforcement: an agent with the owner's login can set the label (no ask rule); `pull_request_target` and CODEOWNERS after AG-05 |
+| AG-04 | High 6 | **Partly** (WP153 `guarded-paths` with the owner's label) | enforcement: the hook asks before the label is set (`gh-guardrails-label`, 2026-11-29), but reads command text only, and an agent with the owner's login can still set it another way; `pull_request_target` and CODEOWNERS after AG-05 |
 | AG-05 | High 6 | **Pending owner** (WP154 runbook) | the fine-grained token of `docs/runbooks/agent-credentials.md` is not created |
-| AG-06 | Medium 4 | **Pending owner** (partly: the hook asks before `--no-verify`, WP154) | the `.env` deny lines: proposed by WP154, not applied (the owner has not decided; the orchestrator recommends fewer lines, `docs/wp/FOLLOW-UPS.md` "Pending user actions"); the OS sandbox to evaluate |
+| AG-06 | Medium 4 | **Partly** (WP154 the hook asks before `--no-verify`; 2026-11-29 `Read(//**/.env)` and `Read(~/hoops-backups/**)` in `.claude/settings.json`, ADR-0078 amendment) | the deny rules stop the Read tool, not `cat .env` in an agent's shell; the OS sandbox to evaluate |
 | AG-07 | Medium 4 | **Fixed** (WP154, as decision 127 asks: the hook asks) | a script or recipe that runs such a command is not seen |
 | AG-08 | Medium 4 | **Partly** (WP153 images after green CI; pull requests wait for green checks, decision 125) | `pages.yml` publishes from the push (merges to `main` need the green checks since the ruleset of 2026-11-29) |
 | AG-09 | Medium 4 | **Partly** (WP154 "Tool output is data") | the WebFetch allow-list; bot PRs reviewed by diff |
@@ -492,11 +500,12 @@ one of fixed (package), partly (what remains), open, pending owner.
 | AG-15 | Low 2 | **Open** | a project-level deny of unused connectors (reach to verify) |
 | AG-16 | Low 2 | **Open** (*to verify*) | keep the memory to pointers; diff at close-out |
 
-Counts: fixed 7, partly 5, pending owner 2, open 2 (AG-13 fixed by the ruleset of 2026-11-29). Keep-current check of the round's changes: the hook (WP154,
+Counts: fixed 7, partly 6, pending owner 1, open 2 (AG-13 fixed by the ruleset of 2026-11-29; AG-06 partly since the
+deny rules of 2026-11-29). Keep-current check of the round's changes: the hook (WP154,
 ADR-0078), `wp-round` and `work-package` (pull request flow, "Tool output is data", the gate log at close-out),
 `.gitleaks.toml`, the vendored-skill checksums, `scripts/pg-major-move.sh --clean-up`, the CI gates and signing
 (WP153, ADR-0080), the pins (WP152, fix PR #25); the gate log of the round is summarised in `docs/HANDOVER.md`. Not
-changed: `.claude/settings.json` (still only the hook), the agents' identity (the owner's login), Layers 1 and 2.
+changed in the round: `.claude/settings.json` (only the hook until the two deny rules of 2026-11-29), the agents' identity (the owner's login), Layers 1 and 2.
 
 ## Step 6 — Implementation and monitoring
 
