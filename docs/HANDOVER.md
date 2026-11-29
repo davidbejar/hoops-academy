@@ -35,9 +35,9 @@ project, not a commercial product (ADR-0025).
     `keycloak-it` and `guarded-paths` checks, images after green CI, signed and attested (ADR-0080; the owner set the
     label `guardrails-approved` by hand); then this docs pass, WP155. Pull request numbers and heads as the
     orchestrator recorded them; the commits are on `main` in that order.
-  - Findings after the round (status per model): TM-01..14: 5 fixed (TM-01, 02, 04, 05, 11), 2 partly (TM-03 ruleset
-    pending, TM-08 deploy by digest open), 6 open Low (TM-06, 09, 10, 12, 13, 14), TM-07 accepted (decision 39).
-    AG-01..16: 6 fixed (AG-01, 03, 07, 11, 12, 14), 6 partly (AG-02, 04, 08, 09, 10, 13), 2 pending the owner (AG-05
+  - Findings after the round (status per model): TM-01..14: 6 fixed (TM-01, 02, 03, 04, 05, 11; TM-03 with the
+    ruleset of 2026-11-29), 1 partly (TM-08 deploy by digest open), 6 open Low (TM-06, 09, 10, 12, 13, 14), TM-07 accepted (decision 39).
+    AG-01..16: 7 fixed (AG-01, 03, 07, 11, 12, 13, 14), 5 partly (AG-02, 04, 08, 09, 10), 2 pending the owner (AG-05
     token, AG-06 deny lines), 2 open Low (AG-15, 16). P-14 fixed, P-15 open (Low).
   - New ADRs 0077–0080; amended ADR-0068 (WP152) and, in WP155, ADR-0036, ADR-0037, ADR-0043, ADR-0045 (dated lines
     that correct drift against the code).
@@ -170,8 +170,7 @@ project, not a commercial product (ADR-0025).
   attempt: the first stopped in `just up` (`rpk`: `lookup redpanda: i/o timeout` while creating the topics), the
   second on ZAP's High 40018 "SQL Injection" on `/platform/audit-events:export` (a false positive: the probe got a
   429 from the rate limit; `from` is parsed, never concatenated); both are in FOLLOW-UPS "Infra, CI, e2e".
-- GitHub: `davidbejar/hoops-academy` (public, AGPL-3.0), branch `main`, no ruleset yet (the orchestrator sets it
-  after WP155; Pending). Open on 2026-11-25: Dependabot PR #22 (pub; not re-checked by WP155); the stale `bump-pins` PR
+- GitHub: `davidbejar/hoops-academy` (public, AGPL-3.0), branch `main` protected by ruleset 28323411 on `main` (set by the orchestrator on 2026-11-29: no deletion, no force push, a pull request required, the 21 required checks of WP153 bound to GitHub Actions; no bypass actors). Limit: an admin login (the owner's, which every agent uses, AG-05) can edit or delete the ruleset; the hook asks before a `gh api` write. Open on 2026-11-25: Dependabot PR #22 (pub; not re-checked by WP155); the stale `bump-pins` PR
   #21 was closed on 2026-11-24 and its pins applied by WP142. The label `guardrails-approved` exists (set on PR #26).
   Repository variable `IMAGE_REGISTRY=ghcr.io/davidbejar/hoops-academy`; secrets `NVD_API_KEY` (repository and
   Dependabot). Images per commit on ghcr.io with their SBOMs as OCI referrers; since WP153 each pushed digest is signed
@@ -249,8 +248,9 @@ project, not a commercial product (ADR-0025).
     `scripts/bump-pins.sh --apply` and `actionlint` (WP142 applied the current ones), or a fine-grained PAT (contents +
     pull requests + workflows) so the weekly PR includes them. Since WP153 a PR that touches `.github/` needs the
     owner's label (14).
-13. **The ruleset on `main`** (decision 125): pending; the orchestrator sets it after WP155. The required check names
-    and the ones not to require are in FOLLOW-UPS "Pending user actions" (from WP153's handover).
+13. **The ruleset on `main`** (decision 125): set by the orchestrator on 2026-11-29 (ruleset 28323411, the owner
+    approved the call; check names in FOLLOW-UPS "Pending user actions"). Proof that it refuses a direct push to `main`
+    and a merge while checks are pending: **to verify, result added by the orchestrator at merge**.
 14. **The label `guardrails-approved`** (ADR-0080): the owner sets it on every pull request that touches `.claude/**`,
     `scripts/hooks/**`, `.github/**`, `.gitleaks.toml`, `.pre-commit-config.yaml`, `.mcp.json` or a `CLAUDE.md`, as the
     last step before the merge (a later push, rebase or label change needs it again). Dependabot Actions PRs and
@@ -453,8 +453,8 @@ project, not a commercial product (ADR-0025).
 - **The rounds on a real stack**: the owner's browser walk-through (Pending 5); the INF-07 retrofit removed now that
   the owner's Keycloak database is fresh; then the journey on kind, `tilt ci` on 0.16.0, ESO and Reloader with the
   finance Secrets, and a kind install under load once the VM has more vCPUs (Pending 8).
-- **After the eleventh round** (FOLLOW-UPS "Security", "Residuals of the eleventh round's fixes"): the ruleset on
-  `main` (the orchestrator, Pending 13), then deploy by digest with a signature check before `helm upgrade` (TM-08's
+- **After the eleventh round** (FOLLOW-UPS "Security", "Residuals of the eleventh round's fixes"): proof of the ruleset
+  on `main` (Pending 13), then deploy by digest with a signature check before `helm upgrade` (TM-08's
   chart half, decision 129); the guarded-path follow-ups once the agent token exists (an ask rule for the label,
   `guarded-paths` on `pull_request_target`, CODEOWNERS); chart 0.16.0's unproven paths (an upgrade from 0.15.0,
   `--eso`, Tilt); the Low findings TM-06, TM-09, TM-10, TM-12, TM-13 (`SECURITY.md`), TM-14, AG-15, AG-16, P-15.

@@ -116,8 +116,9 @@ Sources: the Handover sections of `docs/wp/WP148-*.md` to `WP154-*.md`, `git log
   - Drift: `docs/security/sast-dast.md` (CodeQL row: Java, Rust, Go); dated amendment sections in ADR-0036 (four broker
     users), ADR-0037 (§4's insert-only points at the WP82 amendment; status line), ADR-0043 (distroless packages, ORAS
     v1.4.0, images signed but SBOMs not), ADR-0045 (CodeQL and Semgrep languages). No decision rewritten.
-- **Findings status** (from the code on `main` at 59c504c0 and the handovers): fixed 12 (TM-01, 02, 04, 05, 11; AG-01,
-  03, 07, 11, 12, 14; P-14), partly 8 (TM-03, TM-08; AG-02, 04, 08, 09, 10, 13), open 9 (TM-06, 09, 10, 12, 13, 14;
+- **Findings status** (from the code on `main` at 59c504c0 and the handovers; updated after the ruleset of
+  2026-11-29, which made TM-03 and AG-13 fixed, AG-02 stays partly because it needs AG-05): fixed 14 (TM-01, 02, 03,
+  04, 05, 11; AG-01, 03, 07, 11, 12, 13, 14; P-14), partly 6 (TM-08; AG-02, 04, 08, 09, 10), open 9 (TM-06, 09, 10, 12, 13, 14;
   AG-15, 16; P-15), pending owner 2 (AG-05, AG-06), accepted 1 (TM-07).
   - **Deviation from the brief**: the brief lists TM-11 among the open Low findings; on `main` it is fixed by WP154
     (`.gitleaks.toml` has no `docs/` or `.claude/skills/` path entry; the same fact as AG-03), so it is marked fixed.

@@ -98,7 +98,7 @@ service worker exists since WP14b.)
   method ADR-0077) and their High and Medium findings fixed: migrations apart from the serving container and egress
   policies (ADR-0079), digests and checksums (ADR-0068 amendment), agent guardrails (ADR-0078), the Keycloak tests in
   CI, a guarded-paths check, images after green CI, signed and attested (ADR-0080).
-- **Threat-model follow-ups** (`wp/FOLLOW-UPS.md` "Security"): the ruleset on `main` (the orchestrator), deploy by
+- **Threat-model follow-ups** (`wp/FOLLOW-UPS.md` "Security"): deploy by
   digest with a signature check before a deploy (TM-08's chart half), signed SBOMs, a fine-grained token for agent
   sessions (AG-05, the owner) and then CODEOWNERS and `guarded-paths` on `pull_request_target`; the Low findings TM-06
   (HTTP listener, no redirect or HSTS), TM-09 (Postgres open to the namespace, `sslmode`), TM-10 (logs without id

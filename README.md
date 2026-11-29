@@ -135,7 +135,8 @@ core 3.7.0, game 2.4.0, athlete 3.0.0, common 1.1.1, pdf 1.0.0, finance 1.1.0; r
   worktree a commit acts on, asks the owner before destructive commands and logs its decisions, gitleaks scans the
   docs (ADR-0078); CI runs the Keycloak tests, a `guarded-paths` check needs the owner's label for guardrail files,
   images wait for green CI and are signed with keyless cosign and attested (ADR-0080). Packages land by pull request;
-  the ruleset on `main`, the agent token and deploying by digest are open.
+  a ruleset on `main` requires a pull request and the green checks (2026-11-29); the agent token and deploying by
+  digest are open.
 - **Tenth round**: PostgreSQL 19.0 everywhere (compose, the test harnesses, CloudNativePG on kind), one minor pinned
   and bumped by `scripts/bump-pins.sh`, a compose volume per major and `scripts/pg-major-move.sh` to move a stack
   (ADR-0073); the services report their SQL as spans of the request, never with a bound value (ADR-0074); no trigram
