@@ -976,9 +976,11 @@ for f in "$R" "$WORK/umbrella-cloud.yaml" "$WORK/umbrella-default.yaml"; do
       echo "$init" | grep -A1 -- '- name: QUARKUS_INIT_AND_EXIT$' | grep -q 'value: "true"' \
         && echo "$init" | grep -A1 -- '- name: QUARKUS_FLYWAY_MIGRATE_AT_START$' | grep -q 'value: "true"' \
         && doc "$s-service-env" ConfigMap "$f" | grep -qx '  QUARKUS_FLYWAY_MIGRATE_AT_START: "false"' \
+        && echo "$init" | grep -A1 -- '- name: QUARKUS_FLYWAY_CONNECT_RETRIES$' | grep -q 'value: "60"' \
+        && echo "$init" | grep -A1 -- '- name: QUARKUS_FLYWAY_CONNECT_RETRIES_INTERVAL$' | grep -q 'value: "10S"' \
         && echo "$init" | grep -q 'name: migrate-tmp, mountPath: /tmp' \
         && doc "$s-service" Deployment "$f" | grep -q -- '- name: migrate-tmp$' \
-        || { bad "$s-service in $(basename "$f"): QUARKUS_INIT_AND_EXIT, Flyway switch or the init container's own /tmp"; continue; }
+        || { bad "$s-service in $(basename "$f"): QUARKUS_INIT_AND_EXIT, Flyway switch, its wait for the database or the init container's own /tmp"; continue; }
     fi
     ok "$s-service in $(basename "$f"): init container migrate (same image, ${u}_MIGRATOR_PASSWORD only there), the service container serves as ${s}_app"
   done
@@ -1056,14 +1058,18 @@ for d in keycloak core-service game-service athlete-service finance-service pdf-
 done
 release_timeout=$(awk '/upgrade --install hoops / {h=1; next} h && /--wait --timeout [0-9]+m$/ {sub(/.*--timeout /, ""); sub(/m$/, ""); print; exit}' \
   deploy/kind/up.sh)
-kc_deadline=$(doc keycloak Deployment | sed -n 's/^  progressDeadlineSeconds: \([0-9]*\)$/\1/p')
-[ -n "$release_timeout" ] && [ "${kc_deadline:-600}" -ge $((release_timeout * 60)) ] \
-  && ok "kind: Keycloak's progress deadline (${kc_deadline:-600} s) is not shorter than up.sh's helm timeout (${release_timeout} m)" \
-  || bad "kind: Keycloak's progress deadline ${kc_deadline:-600 (default)} s is shorter than up.sh's helm timeout (${release_timeout:-?} m)"
+# WP151: the services with a migration wait for their database in the init container first, and a fresh kind node pulls
+# every image one at a time (the PostgreSQL image waited 9.5 minutes), so they get the same deadline.
+for d in keycloak core-service game-service athlete-service finance-service; do
+  deadline=$(doc "$d" Deployment | sed -n 's/^  progressDeadlineSeconds: \([0-9]*\)$/\1/p')
+  [ -n "$release_timeout" ] && [ "${deadline:-600}" -ge $((release_timeout * 60)) ] \
+    && ok "kind: $d's progress deadline (${deadline:-600} s) is not shorter than up.sh's helm timeout (${release_timeout} m)" \
+    || bad "kind: $d's progress deadline ${deadline:-600 (default)} s is shorter than up.sh's helm timeout (${release_timeout:-?} m)"
+done
 for f in umbrella-default umbrella-cloud; do
-  ! doc keycloak Deployment "$WORK/$f.yaml" | grep -q 'progressDeadlineSeconds' \
+  ! grep -q 'progressDeadlineSeconds' "$WORK/$f.yaml" \
     && ! doc keycloak Deployment "$WORK/$f.yaml" | grep -q 'timeoutSeconds' \
-    && ok "$f: Keycloak keeps the Kubernetes defaults (deadline and probe timeouts are kind values)" \
+    && ok "$f: Keycloak and the services keep the Kubernetes defaults (deadlines and Keycloak's probe timeouts are kind values)" \
     || bad "$f: Keycloak's deadline or probe timeouts changed outside kind"
 done
 
