@@ -94,10 +94,10 @@ settings only after the owner has seen it. The hook already runs for every Bash 
 - **Point 10, settings**: the owner approved these two lines (WP154's `.env` rule and the dump rule at its real path), now in
   `.claude/settings.json`:
   `"permissions": { "deny": [ "Read(//**/.env)", "Read(~/hoops-backups/**)" ] }` (every `.env`, and the backup directory
-  that holds the PostgreSQL 17 dump). Rejected: `Read(.env.*)` with its `Read(!.env.example)` carve-out (the pattern
-  also matches `.env.example`, which agents must read, and needs the carve-out to undo that; the exact `.env` rule is
-  enough), WP154's `~/hoops-pg17-dump` (a path that does not exist; the dump is in `~/hoops-backups/pg17`), and the two
-  `Bash(git commit --no-verify …)` / `-n` rules (the hook already asks, rule `git-no-verify`). `test_agent_guardrails.py`
+  that holds the PostgreSQL 17 dump; `.env.example` stays readable). Rejected by the owner: `Read(.env.*)` with its
+  `Read(!.env.example)` carve-out, WP154's `~/hoops-pg17-dump` (a path that does not exist; the dump is in
+  `~/hoops-backups/pg17`), and the two `Bash(git commit --no-verify …)` / `-n` rules (the hook already asks, rule
+  `git-no-verify`). `test_agent_guardrails.py`
   checks the rules. They stop the Read tool only, not `cat .env` in a shell; the OS sandbox stays open (decision 127).
 - **The approval label**: new ask rule `gh-guardrails-label` (`gh pr | issue edit --add-label guardrails-approved` or a
   label expanded at run time, `gh label create | edit | clone`; the `gh api` forms stay `gh-api-write`).
