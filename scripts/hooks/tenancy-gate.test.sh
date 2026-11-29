@@ -221,6 +221,20 @@ expect_ask gh-api-write 'gh api --method=PUT repos/o/r/rulesets/1'
 expect_ask gh-api-write 'gh api repos/o/r/rulesets --input ruleset.json'
 expect_ask gh-api-write 'gh api repos/o/r/issues -f title=x'
 expect_ask gh-merge-admin 'gh pr merge 12 --rebase --admin'
+expect_ask gh-guardrails-label 'gh pr edit 30 --add-label guardrails-approved' # the owner's approval label (ADR-0080)
+expect_ask gh-guardrails-label 'gh pr edit 30 --add-label "bug,guardrails-approved"'
+expect_ask gh-guardrails-label 'gh pr edit --add-label=guardrails-approved 30'
+expect_ask gh-guardrails-label 'gh pr edit 30 --add-label Guardrails-Approved' # label names ignore case
+expect_ask gh-guardrails-label 'gh -R o/r pr edit 30 --add-label bug --add-label guardrails-approved'
+expect_ask gh-guardrails-label 'gh pr edit 30 --add-label "$LABEL"' # expanded at run time: cannot tell
+expect_ask gh-guardrails-label 'gh pr edit 30 --add-label $(cat label.txt)'
+expect_ask gh-guardrails-label "bash -c 'gh pr edit 30 --add-label \"\$L\"'"
+expect_ask gh-guardrails-label 'gh issue edit 30 --add-label guardrails-approved' # a pull request is an issue
+expect_ask gh-guardrails-label 'gh label create guardrails-approved --color 0e8a16'
+expect_ask gh-guardrails-label 'gh label edit guardrails-approved --name x'
+expect_ask gh-guardrails-label 'gh label clone o/other'
+expect_ask gh-api-write 'gh api repos/o/r/issues/30/labels -f "labels[]=guardrails-approved"' # the API form: gh-api-write
+expect_ask gh-api-write 'gh api -X POST repos/o/r/labels -f name=guardrails-approved'
 expect_ask pg-copies-remove 'scripts/pg-major-move.sh --clean-up --out /x --remove'
 expect_plan "commit $f;push $f;ask podman-volume-rm" 'echo "it is unbalanced; podman volume rm x' "$f" # unreadable: loose
 expect_plan 'commit /w;push /w;ask git-force-push' 'cd /w && git commit -m x && git push --force origin wp-x' "$f"
@@ -239,7 +253,9 @@ for cmd in 'podman volume ls' 'podman volume inspect hoops_pgdata' 'podman machi
   'git stash push' 'gh pr create --base main --head wp-x' 'gh pr merge 12 --rebase --match-head-commit abc' \
   'gh run watch 5 --exit-status' 'gh api repos/o/r/branches/main' 'gh api -X GET repos/o/r/pulls -f state=open' \
   'gh pr checks 12 --watch' 'git config --get core.hooksPath' 'docker ps' 'gh secret list' 'grep -n "podman volume rm" docs/x.md' 'echo "git push --force"' \
-  "git log --grep 'kind delete cluster'" 'scripts/pg-major-move.sh --clean-up --out /x' 'git push origin main:refs/heads/x'; do
+  "git log --grep 'kind delete cluster'" 'scripts/pg-major-move.sh --clean-up --out /x' 'git push origin main:refs/heads/x' \
+  'gh pr edit 30 --add-label bug' 'gh pr view 30' 'gh pr edit 30 --remove-label guardrails-approved' 'gh label list' \
+  'gh pr edit 30 --body "needs guardrails-approved"' 'gh issue edit 30 --add-label bug'; do
   expect_plan '' "$cmd" "$f" ask
 done
 expect_plan "commit $f" 'git commit -m "podman volume rm hoops_pgdata"' "$f" # a commit message mentioning it
