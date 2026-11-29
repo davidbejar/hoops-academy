@@ -248,9 +248,10 @@ project, not a commercial product (ADR-0025).
     `scripts/bump-pins.sh --apply` and `actionlint` (WP142 applied the current ones), or a fine-grained PAT (contents +
     pull requests + workflows) so the weekly PR includes them. Since WP153 a PR that touches `.github/` needs the
     owner's label (14).
-13. **The ruleset on `main`** (decision 125): set by the orchestrator on 2026-11-29 (ruleset 28323411, the owner
-    approved the call; check names in FOLLOW-UPS "Pending user actions"). Proof that it refuses a direct push to `main`
-    and a merge while checks are pending: **to verify, result added by the orchestrator at merge**.
+13. **The ruleset on `main`** (decision 125): set by the orchestrator on 2026-11-29 (ruleset 28323411; the hook asked
+    before the call, gate log `ask gh-api-write`; check names in FOLLOW-UPS "Pending user actions"). Proof: a
+    `gh pr merge 29 --rebase` with 21 checks green and 2 pending was refused ("the base branch policy prohibits the
+    merge", state `BLOCKED`). The refusal of a direct push to `main` was **not tested** (it would need a real push).
 14. **The label `guardrails-approved`** (ADR-0080): the owner sets it on every pull request that touches `.claude/**`,
     `scripts/hooks/**`, `.github/**`, `.gitleaks.toml`, `.pre-commit-config.yaml`, `.mcp.json` or a `CLAUDE.md`, as the
     last step before the merge (a later push, rebase or label change needs it again). Dependabot Actions PRs and
