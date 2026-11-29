@@ -5,6 +5,9 @@ Re-vet before updating from upstream.
 Local edits since (prompt audit of 2026-11-25): references to files and skill names that were not vendored removed
 (`systematic-debugging`, `test-driven-development`); emphasis-only wording (capitals, "MANDATORY", fatigue lines)
 reworded in `verification-before-completion`, `test-driven-development` and `systematic-debugging`, rules unchanged.
+Local edit of 2026-11-29 (audit finding 18, the owner's decision): `clean-code` section 11 and its definition of done
+no longer let the agent note its own test-first exception; it stops and asks the owner, as `test-driven-development`
+and `CLAUDE.md` rule 1 say.
 
 | Skill folder | Upstream | Commit date | License |
 |---|---|---|---|
@@ -22,7 +25,7 @@ line here in the same commit.
 
 | Skill folder | SHA-256 |
 |---|---|
-| `clean-code/` | `a64c1fcab3b2cc16beb3ad22c82babf27a3413d85edc1bf75de9b9e8365f5354` |
+| `clean-code/` | `d13ca5bb3900c94bce6350be668b037ee4e64d84d4ddae16240d4404ba35c412` |
 | `test-driven-development/` | `1ace30155fb58dde0fd21f52da9e6eb5b8c6cfea6d54f41bade25787535df33a` |
 | `verification-before-completion/` | `4ccaf14bb7ef99c1c1eb3cf3cef90c6cca31953ec0b836e321604124cf567a01` |
 | `systematic-debugging/` | `b9d34e976b8d9bf6a76a77440cc26487bdb4ba8d221e60863eaedf41cfe5d79b` |

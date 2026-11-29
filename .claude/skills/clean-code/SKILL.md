@@ -110,9 +110,9 @@ understandable.
 - Tests must be readable, deterministic, independent of order, and named by the
   expected outcome. Keep setup small and intention-revealing.
 - Add regression coverage for bugs before fixing them whenever practical.
-- If strict test-first is genuinely blocked (missing harness, legacy
-  constraints), say so explicitly and add the nearest useful coverage
-  immediately, leaving the area more testable than before.
+- If strict test-first seems blocked (missing harness, legacy constraints),
+  stop and ask the owner before writing code without a failing test; the
+  exception is the owner's to grant, not yours.
 
 ### 12. Refactor while you work
 
@@ -140,5 +140,5 @@ A task is done only when:
 - the implementation is correct
 - the design is understandable and the names are clear
 - the touched code is cleaner than before
-- relevant tests exist and pass (test-first unless a real constraint was noted)
+- relevant tests exist and pass (test-first unless the owner granted an exception)
 - no obvious duplication or dead code remains in the changed area
