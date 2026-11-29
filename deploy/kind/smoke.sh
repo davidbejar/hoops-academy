@@ -371,12 +371,12 @@ sessions=$(kubectl "${CTX[@]}" exec hoops-db-1 -c postgres -- psql -tA -U postgr
 # Egress (WP151, TM-02, ADR-0079): a probe in the network namespace of the real pod (an ephemeral container, curl, the
 # pod's own user) reaches its database (allowed), but neither an address on the internet nor a database that is not on
 # its list. curl exit 28 = the connection timed out (the policy dropped it); anything else = connected (a database
-# answers HTTP with an error).
+# answers HTTP with an error). The web pod, whose policy limits ingress only, is the control: from there all three connect.
 echo "== egress (TM-02: core, game, athlete and Keycloak reach only their list)"
 # shellcheck disable=SC2016 # expanded inside the probe
 egress_probe='for t in "$@"; do curl -s -o /dev/null --connect-timeout 5 -m 8 "http://${t#*=}/"; echo "${t%%=*}=$?"; done'
 for spec in core-service:hoops-db-rw:keycloak-db-rw game-service:hoops-db-rw:keycloak-db-rw \
-    athlete-service:hoops-db-rw:keycloak-db-rw keycloak:keycloak-db-rw:hoops-db-rw; do
+    athlete-service:hoops-db-rw:keycloak-db-rw keycloak:keycloak-db-rw:hoops-db-rw web:hoops-db-rw:keycloak-db-rw; do
   IFS=: read -r d listed unlisted <<<"$spec"
   pod=$(kubectl "${CTX[@]}" get pods -l "app.kubernetes.io/name=$d" --field-selector=status.phase=Running \
     -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
@@ -391,8 +391,13 @@ for spec in core-service:hoops-db-rw:keycloak-db-rw game-service:hoops-db-rw:key
     [ -n "$st" ] && break; sleep 2
   done
   out=$(kubectl "${CTX[@]}" logs "pod/$pod" -c "$probe_name" 2>&1 | tr '\n' ' ' || true)
-  grep -q 'listed=[0-9]' <<<"$out" && ! grep -q 'listed=28 ' <<<" $out" && grep -q 'unlisted=28 ' <<<"$out " \
-    && grep -q 'internet=28 ' <<<"$out " \
+  if [ "$d" = web ]; then
+    grep -q '^listed=[0-9]' <<<"$out" && ! grep -q '=28 ' <<<"$out " \
+      && ok "control: web (no egress policy) reaches both databases and 1.1.1.1:80 [$out]" || bad "control web: $out"
+    continue
+  fi
+  grep -q '^listed=[0-9]' <<<"$out" && ! grep -q '^listed=28 ' <<<"$out" && grep -q ' unlisted=28 ' <<<"$out " \
+    && grep -q ' internet=28 ' <<<"$out " \
     && ok "$d: reaches $listed:5432, not $unlisted:5432 and not 1.1.1.1:80 (timed out) [$out]" \
     || bad "$d egress: $out"
 done
