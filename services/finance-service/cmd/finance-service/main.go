@@ -52,6 +52,10 @@ func main() {
 	}
 }
 
+// migrateWait is how long `finance-service migrate` waits for the database (the Quarkus services' Flyway waits about as
+// long: QUARKUS_FLYWAY_CONNECT_RETRIES in the chart).
+const migrateWait = 10 * time.Minute
+
 // migrate applies the schema's migrations as finance_migrator and returns; it reads nothing but the database settings.
 func migrate() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
@@ -63,6 +67,10 @@ func migrate() error {
 	log, _, err := telemetry.Setup(ctx, false, os.Stdout)
 	if err != nil {
 		return err
+	}
+	// The database may still be initialising (a fresh install): wait in here, not in the kubelet's back-off.
+	if err := persistence.WaitForDatabase(ctx, database.MigratorURL(), migrateWait, 2*time.Second); err != nil {
+		return fmt.Errorf("migrate: %w", err)
 	}
 	applied, err := persistence.Migrate(ctx, database.MigratorURL(), db.Migrations)
 	if err != nil {

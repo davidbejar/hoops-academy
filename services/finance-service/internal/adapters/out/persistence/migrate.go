@@ -18,9 +18,26 @@ import (
 )
 
 // WaitForDatabase connects to url every interval until the database answers or timeout has passed (TM-01, ADR-0079:
-// the chart's init container may start before the database). Not implemented yet (the red test comes first).
-func WaitForDatabase(_ context.Context, _ string, _, _ time.Duration) error {
-	return errors.New("not implemented")
+// the chart's init container may start before the database, and an exit would put it into the kubelet's back-off).
+// The error names neither the URL nor the password.
+func WaitForDatabase(ctx context.Context, url string, timeout, interval time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		attempt, cancel := context.WithTimeout(ctx, interval)
+		conn, err := pgx.Connect(attempt, url)
+		cancel()
+		if err == nil {
+			return conn.Close(context.WithoutCancel(ctx)) //nolint:wrapcheck // closing a probe connection
+		}
+		if ctx.Err() != nil || time.Now().After(deadline) {
+			return fmt.Errorf("database not reachable within %s", timeout)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("waiting for the database: %w", ctx.Err())
+		case <-time.After(interval):
+		}
+	}
 }
 
 // Migration is one file of db/migration.

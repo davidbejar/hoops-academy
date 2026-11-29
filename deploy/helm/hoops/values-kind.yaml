@@ -48,17 +48,22 @@ keycloak:
     limits: {memory: 1Gi}
   probeTimeoutSeconds: 5
   progressDeadlineSeconds: 900
+# WP151: the services with a migration wait for their database in the init container first (a fresh kind node pulled the
+# PostgreSQL image 9.5 minutes after the install began), so they get Keycloak's deadline too.
 core:
   resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 448Mi}}
+  progressDeadlineSeconds: 900
   probes: &busyVmProbes
     startup:   {periodSeconds: 5, failureThreshold: 60, timeoutSeconds: 5}
     liveness:  {periodSeconds: 10, failureThreshold: 6, timeoutSeconds: 5}
     readiness: {timeoutSeconds: 5}
 game:
   resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 448Mi}}
+  progressDeadlineSeconds: 900
   probes: *busyVmProbes
 athlete:
   resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 448Mi}}
+  progressDeadlineSeconds: 900
   probes: *busyVmProbes
 # pdf-service (ADR-0052): internal renderer, reached by core and game only
 pdf:
@@ -67,6 +72,7 @@ pdf:
 # finance-service (ADR-0055): /api/finance through the gateway, roster consumer on the broker
 finance:
   enabled: true
+  progressDeadlineSeconds: 900
   probes: *busyVmProbes
 databases:
   hoopsDb:

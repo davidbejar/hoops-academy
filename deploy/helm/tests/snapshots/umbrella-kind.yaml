@@ -2990,6 +2990,7 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 3
+  progressDeadlineSeconds: 900
   selector:
     matchLabels:
       app.kubernetes.io/name: athlete-service
@@ -3031,6 +3032,10 @@ spec:
               value: "true"
             - name: QUARKUS_FLYWAY_MIGRATE_AT_START
               value: "true"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES
+              value: "60"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES_INTERVAL
+              value: "10S"
             - name: ATHLETE_MIGRATOR_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -3135,6 +3140,7 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 3
+  progressDeadlineSeconds: 900
   selector:
     matchLabels:
       app.kubernetes.io/name: core-service
@@ -3176,6 +3182,10 @@ spec:
               value: "true"
             - name: QUARKUS_FLYWAY_MIGRATE_AT_START
               value: "true"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES
+              value: "60"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES_INTERVAL
+              value: "10S"
             - name: CORE_MIGRATOR_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -3296,6 +3306,7 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 3
+  progressDeadlineSeconds: 900
   selector:
     matchLabels:
       app.kubernetes.io/name: finance-service
@@ -3413,6 +3424,7 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 3
+  progressDeadlineSeconds: 900
   selector:
     matchLabels:
       app.kubernetes.io/name: game-service
@@ -3454,6 +3466,10 @@ spec:
               value: "true"
             - name: QUARKUS_FLYWAY_MIGRATE_AT_START
               value: "true"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES
+              value: "60"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES_INTERVAL
+              value: "10S"
             - name: GAME_MIGRATOR_PASSWORD
               valueFrom:
                 secretKeyRef:

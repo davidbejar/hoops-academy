@@ -336,6 +336,10 @@ spec:
               value: "true"
             - name: QUARKUS_FLYWAY_MIGRATE_AT_START
               value: "true"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES
+              value: "60"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES_INTERVAL
+              value: "10S"
             - name: ATHLETE_MIGRATOR_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -472,6 +476,10 @@ spec:
               value: "true"
             - name: QUARKUS_FLYWAY_MIGRATE_AT_START
               value: "true"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES
+              value: "60"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES_INTERVAL
+              value: "10S"
             - name: CORE_MIGRATOR_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -624,6 +632,10 @@ spec:
               value: "true"
             - name: QUARKUS_FLYWAY_MIGRATE_AT_START
               value: "true"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES
+              value: "60"
+            - name: QUARKUS_FLYWAY_CONNECT_RETRIES_INTERVAL
+              value: "10S"
             - name: GAME_MIGRATOR_PASSWORD
               valueFrom:
                 secretKeyRef:
