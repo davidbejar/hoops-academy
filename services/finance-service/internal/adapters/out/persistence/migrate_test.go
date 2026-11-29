@@ -2,8 +2,10 @@ package persistence_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"hoopsacademy.local/finance/db"
 	"hoopsacademy.local/finance/internal/adapters/out/persistence"
@@ -59,5 +61,29 @@ func TestMigratingAgainAppliesNothingAndAChangedFileIsRefused(t *testing.T) {
 	changed := fstest.MapFS{"migration/V1__settings.sql": {Data: []byte("select 'edited';")}}
 	if _, err := persistence.Migrate(ctx, database.MigratorURL, changed); err == nil {
 		t.Error("a changed applied migration was accepted")
+	}
+}
+
+// The chart's init container (TM-01, ADR-0079) starts while the database may still be initialising: it waits for the
+// database instead of exiting into the kubelet's back-off, and gives up after its time.
+func TestWaitingForTheDatabaseEndsWhenItAnswersOrTheTimeIsUp(t *testing.T) {
+	database := pgtest.Start(t)
+	ctx := context.Background()
+	if err := persistence.WaitForDatabase(ctx, database.MigratorURL, time.Second, 10*time.Millisecond); err != nil {
+		t.Fatalf("a running database: %v", err)
+	}
+	start := time.Now()
+	err := persistence.WaitForDatabase(ctx, "postgres://finance_migrator:secret-m@127.0.0.1:1/hoops", 300*time.Millisecond,
+		50*time.Millisecond)
+	if err == nil || time.Since(start) < 300*time.Millisecond {
+		t.Fatalf("an unreachable database: %v after %s", err, time.Since(start))
+	}
+	if strings.Contains(err.Error(), "secret-m") {
+		t.Error("the error repeats the password")
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := persistence.WaitForDatabase(cancelled, "postgres://x:y@127.0.0.1:1/hoops", time.Minute, time.Second); err == nil {
+		t.Error("a cancelled wait returned nil")
 	}
 }

@@ -12,9 +12,16 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// WaitForDatabase connects to url every interval until the database answers or timeout has passed (TM-01, ADR-0079:
+// the chart's init container may start before the database). Not implemented yet (the red test comes first).
+func WaitForDatabase(_ context.Context, _ string, _, _ time.Duration) error {
+	return errors.New("not implemented")
+}
 
 // Migration is one file of db/migration.
 type Migration struct {
