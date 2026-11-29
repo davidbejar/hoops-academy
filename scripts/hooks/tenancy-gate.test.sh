@@ -233,6 +233,13 @@ expect_ask gh-guardrails-label 'gh issue edit 30 --add-label guardrails-approved
 expect_ask gh-guardrails-label 'gh label create guardrails-approved --color 0e8a16'
 expect_ask gh-guardrails-label 'gh label edit guardrails-approved --name x'
 expect_ask gh-guardrails-label 'gh label clone o/other'
+expect_ask gh-guardrails-label 'gh pr create --base main --label guardrails-approved' # created with the label
+expect_ask gh-guardrails-label 'gh pr create -l bug -l guardrails-approved --title x'
+expect_ask gh-guardrails-label 'gh pr create --label=bug,Guardrails-Approved'
+expect_ask gh-guardrails-label 'gh pr create -lguardrails-approved'
+expect_ask gh-guardrails-label 'gh pr create --label "$L"'
+expect_ask gh-guardrails-label 'gh issue create -t x --label guardrails-approved'
+expect_ask gh-guardrails-label 'gh -R o/r issue create -l "$(cat label.txt)"'
 expect_ask gh-api-write 'gh api repos/o/r/issues/30/labels -f "labels[]=guardrails-approved"' # the API form: gh-api-write
 expect_ask gh-api-write 'gh api -X POST repos/o/r/labels -f name=guardrails-approved'
 expect_ask pg-copies-remove 'scripts/pg-major-move.sh --clean-up --out /x --remove'
@@ -255,7 +262,9 @@ for cmd in 'podman volume ls' 'podman volume inspect hoops_pgdata' 'podman machi
   'gh pr checks 12 --watch' 'git config --get core.hooksPath' 'docker ps' 'gh secret list' 'grep -n "podman volume rm" docs/x.md' 'echo "git push --force"' \
   "git log --grep 'kind delete cluster'" 'scripts/pg-major-move.sh --clean-up --out /x' 'git push origin main:refs/heads/x' \
   'gh pr edit 30 --add-label bug' 'gh pr view 30' 'gh pr edit 30 --remove-label guardrails-approved' 'gh label list' \
-  'gh pr edit 30 --body "needs guardrails-approved"' 'gh issue edit 30 --add-label bug'; do
+  'gh pr edit 30 --body "needs guardrails-approved"' 'gh issue edit 30 --add-label bug' \
+  'gh pr create --label bug' 'gh pr create --title "guardrails-approved"' 'gh issue create -l bug -t x' \
+  'gh pr edit 30 -l guardrails-approved'; do # edit has no -l (gh pr edit --help)
   expect_plan '' "$cmd" "$f" ask
 done
 expect_plan "commit $f" 'git commit -m "podman volume rm hoops_pgdata"' "$f" # a commit message mentioning it
