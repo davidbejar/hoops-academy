@@ -254,8 +254,8 @@ observability:
     enabled: false
     image:
       repository: docker.io/grafana/otel-lgtm
-      tag: 0.41.1
-      digest: sha256:1b852b77d7bcadb7699bfe7c78a51d059dff85168de674728cf7abf4474645e5
+      tag: 0.41.2
+      digest: sha256:79dbbe04d810bfe93fd0310610a1643ba4ed420e7432143a810e71e9cba2541e
     retention: 24h
     dataSizeLimit: 2Gi          # emptyDir /data (Loki chunks, Tempo blocks, Prometheus TSDB, Grafana's database)
     resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 1280Mi}}
