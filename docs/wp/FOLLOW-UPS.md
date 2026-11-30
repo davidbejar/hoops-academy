@@ -1024,6 +1024,17 @@ the fixes did is under "Resolved", "Eleventh round"; the findings' status per mo
   `/platform/audit-events:export`: resolved by fix PR #27 (accepted until 2027-05-29, the 429 carries the security
   headers; "ZAP 40018 at its cause" under Security). Still open: (1). (`podman logs hoops-nginx` in the failure step:
   resolved 2026-11-29, see Resolved.)
+- **The push gate's online retry misses a resolver error** (2026-11-30, ad-hoc session, no work package):
+  `maven_offline_first` in `scripts/hooks/_common.sh` runs `./mvnw -o ...` and retries online only when the log
+  matches `offline mode|has not been downloaded from it before`. After PR #31 (`testcontainers-keycloak` 4.4.0 ->
+  4.4.1) the push gate (`just db-role-check`, run by `.claude/hooks/tenancy-gate.sh` before `git push`) failed on
+  every push: the offline run died in the Quarkus bootstrap resolver of the surefire fork with `Failed to resolve
+  artifact com.github.dasniko:testcontainers-keycloak:jar:4.4.1`, which matches neither pattern, so no retry. The jar
+  was in `~/.m2`, but its `_remote.repositories` named the repository id `central-8fac3ebd...` instead of `central`
+  (likely another tool downloaded it; not proven). One manual online run of the gate's Maven command fixed it. Fix
+  (not done): add `Failed to resolve artifact` to the retry pattern, with a case in `just test-hooks`;
+  `scripts/hooks/**` is a guarded path, so the pull request needs the owner's `guardrails-approved` label. Until
+  then: run the gate's Maven command once without `-o`.
 - **PostgreSQL 19 leftovers** (WP144, ADR-0073): CloudNativePG 1.30.2 and Keycloak 26.8.2 do not list 19 yet and
   Flyway 12.0.0 warns ("newer than the version Flyway has been verified with"); none refuses it. When CloudNativePG
   1.31 (about 2026-12-01), a Keycloak or a Flyway release lists 19, update ADR-0073's table. The CloudNativePG path
