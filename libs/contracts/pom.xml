@@ -16,7 +16,7 @@
 
   <properties>
     <!-- the contract tests' OpenAPI parser, used only here (json-schema-validator and assertj: managed by the parent) -->
-    <swagger-parser.version>2.1.48</swagger-parser.version>
+    <swagger-parser.version>2.1.49</swagger-parser.version>
     <contracts.openapi.dir>${project.basedir}/openapi</contracts.openapi.dir>
   </properties>
 
