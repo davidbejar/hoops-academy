@@ -35,7 +35,7 @@ opentelemetry-appender-tracing = { version = "0.33.1", default-features = false 
 [dev-dependencies]
 rsa = "0.10.0"
 serde_norway = "0.9.42"
-jsonschema = { version = "0.61.2", default-features = false }
+jsonschema = { version = "0.63.1", default-features = false }
 lopdf = { version = "0.47.0", default-features = false }
 toml = "1.2.1"
 http-body-util = "0.1.5"
