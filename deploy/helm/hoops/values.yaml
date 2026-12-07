@@ -81,7 +81,7 @@ rateLimit:
     # is `url` (host:port, what the Envoy Gateway install must point at; the chart only reports it in NOTES).
     enabled: false
     url: ""
-    image: {repository: docker.io/library/redis, tag: 8.12.0-alpine, digest: sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483}
+    image: {repository: docker.io/library/redis, tag: 8.12.1-alpine, digest: sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434}
     runAsUser: 999              # user `redis` of the alpine image
     runAsGroup: 1000
     maxMemory: 24mb             # counters are tiny (one key per client IP, route and minute); LRU beyond that
@@ -254,8 +254,8 @@ observability:
     enabled: false
     image:
       repository: docker.io/grafana/otel-lgtm
-      tag: 0.41.1
-      digest: sha256:1b852b77d7bcadb7699bfe7c78a51d059dff85168de674728cf7abf4474645e5
+      tag: 0.42.0
+      digest: sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
     retention: 24h
     dataSizeLimit: 2Gi          # emptyDir /data (Loki chunks, Tempo blocks, Prometheus TSDB, Grafana's database)
     resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 1280Mi}}
@@ -440,4 +440,4 @@ finance:
 # Local SMTP sink named `mailhog` (the realm's SMTP host). Enabled in values-kind.yaml only.
 mailpit:
   enabled: false
-  image: {repository: docker.io/axllent/mailpit, tag: v1.34.0, digest: sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e}
+  image: {repository: docker.io/axllent/mailpit, tag: v1.34.1, digest: sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d}
