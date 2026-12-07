@@ -3606,7 +3606,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: keycloak
-          image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+          image: "quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43"
           imagePullPolicy: IfNotPresent
           # Production mode. Realm import is skipped when the realm already exists (IGNORE_EXISTING).
           args: ["start", "--import-realm"]
@@ -3888,7 +3888,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: mailpit
-          image: "docker.io/axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e"
+          image: "docker.io/axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d"
           imagePullPolicy: IfNotPresent
           env:
             - {name: MP_MAX_MESSAGES, value: "500"}
@@ -4000,7 +4000,7 @@ spec:
         app.kubernetes.io/name: lgtm
         app.kubernetes.io/part-of: hoops-academy
       annotations:
-        checksum/config: 2974c99e71056e069852e81f881b92ff1150fa6bee3b2b0ea8c1a4df2dcd6ca5
+        checksum/config: dbc583209fbe31c1b876fae85b895a61e925f173e7445f0dbf423fcb0ac103c3
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -4012,7 +4012,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: lgtm
-          image: "docker.io/grafana/otel-lgtm:0.41.1@sha256:1b852b77d7bcadb7699bfe7c78a51d059dff85168de674728cf7abf4474645e5"
+          image: "docker.io/grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1"
           imagePullPolicy: IfNotPresent
           env:
             - {name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false"}
@@ -4106,7 +4106,7 @@ spec:
         # only its keys, only +ping +incrby +expire. Redis reads the file once at start: restart the Deployment after
         # rotating the password (docs/runbooks/rotate-secrets.md).
         - name: acl
-          image: "docker.io/library/redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483"
+          image: "docker.io/library/redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434"
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -4138,7 +4138,7 @@ spec:
             - {name: acl, mountPath: /acl}
       containers:
         - name: redis
-          image: "docker.io/library/redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483"
+          image: "docker.io/library/redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434"
           imagePullPolicy: IfNotPresent
           # In-memory only (no RDB/AOF), bounded memory with LRU eviction, CONFIG disabled so a client cannot
           # reconfigure the server (e.g. turn persistence on or change the bind address), users from the ACL file.
@@ -4706,7 +4706,7 @@ metadata:
     helm.sh/chart: databases-0.1.0
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:12688a494f25aa0b7e1e3cd1800abe85b427fd1a09c991668a48162e3431a2af
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:e0e62f175db53e4aa6b019b83c3999bb3db6ff04feb9325b7e311b59873c0c23
   enableSuperuserAccess: false
   storage:
     size: 2Gi
@@ -4849,7 +4849,7 @@ metadata:
     helm.sh/chart: databases-0.1.0
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:12688a494f25aa0b7e1e3cd1800abe85b427fd1a09c991668a48162e3431a2af
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:e0e62f175db53e4aa6b019b83c3999bb3db6ff04feb9325b7e311b59873c0c23
   enableSuperuserAccess: false
   storage:
     size: 1Gi

@@ -11,8 +11,8 @@ runs:
     - name: Flutter, checked against its SHA-256
       shell: bash
       env:
-        FLUTTER_VERSION: 3.50.0
-        FLUTTER_SHA256: 6ea2d806fd57269ae783e6788e2a81fc26eaad782f1e0d0ff38623bb765ff9f5
+        FLUTTER_VERSION: 3.50.2
+        FLUTTER_SHA256: 7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462
       run: |
         set -euo pipefail
         cd "$RUNNER_TEMP"
