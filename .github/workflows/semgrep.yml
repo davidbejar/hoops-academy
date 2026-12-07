@@ -58,7 +58,7 @@ jobs:
             --sarif-output=/out/semgrep.sarif --json-output=/out/semgrep.json .
       - name: Gate (ERROR not accepted in .semgrep/accepted.json)
         run: python3 -I scripts/sarif-gate.py --fail-on error --strip-rule-prefix semgrep-registry. --baseline .semgrep/accepted.json semgrep-out/semgrep.sarif | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always() && hashFiles('semgrep-out/semgrep.sarif') != ''
         with:
           sarif_file: semgrep-out/semgrep.sarif
