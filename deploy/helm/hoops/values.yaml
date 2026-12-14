@@ -81,7 +81,7 @@ rateLimit:
     # is `url` (host:port, what the Envoy Gateway install must point at; the chart only reports it in NOTES).
     enabled: false
     url: ""
-    image: {repository: docker.io/library/redis, tag: 8.12.0-alpine, digest: sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483}
+    image: {repository: docker.io/library/redis, tag: 8.12.2-alpine, digest: sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2}
     runAsUser: 999              # user `redis` of the alpine image
     runAsGroup: 1000
     maxMemory: 24mb             # counters are tiny (one key per client IP, route and minute); LRU beyond that
@@ -117,8 +117,8 @@ events:
     # Same pin as infra/compose/compose.yaml and the Quarkus Dev Services (libs/common-quarkus); run.sh checks it.
     image:
       repository: docker.io/redpandadata/redpanda
-      tag: v26.3.1
-      digest: sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5
+      tag: v26.3.2
+      digest: sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd
     runAsUser: 101              # user `redpanda` of the image
     runAsGroup: 101
     smp: 1                      # Seastar shards (cores); one is plenty for seven one-partition topics
@@ -254,8 +254,8 @@ observability:
     enabled: false
     image:
       repository: docker.io/grafana/otel-lgtm
-      tag: 0.41.1
-      digest: sha256:1b852b77d7bcadb7699bfe7c78a51d059dff85168de674728cf7abf4474645e5
+      tag: 0.43.0
+      digest: sha256:6e5adca86c16a083ab3b0b64a2b023e0edf2ab4aafd2135482fabc2e0e443de2
     retention: 24h
     dataSizeLimit: 2Gi          # emptyDir /data (Loki chunks, Tempo blocks, Prometheus TSDB, Grafana's database)
     resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 1280Mi}}
@@ -440,4 +440,4 @@ finance:
 # Local SMTP sink named `mailhog` (the realm's SMTP host). Enabled in values-kind.yaml only.
 mailpit:
   enabled: false
-  image: {repository: docker.io/axllent/mailpit, tag: v1.34.0, digest: sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e}
+  image: {repository: docker.io/axllent/mailpit, tag: v1.35.1, digest: sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721}

@@ -1444,7 +1444,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: keycloak
-          image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+          image: "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406"
           imagePullPolicy: IfNotPresent
           # Production mode. Realm import is skipped when the realm already exists (IGNORE_EXISTING).
           args: ["start", "--import-realm"]
@@ -1840,7 +1840,7 @@ spec:
         app.kubernetes.io/part-of: hoops-academy
       annotations:
         # Node configuration and bootstrap properties change -> restart (they are read at start).
-        checksum/config: "7f2e3690d3b39557"
+        checksum/config: "15f2e91585ed60c5"
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -1854,7 +1854,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: redpanda
-          image: "docker.io/redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5"
+          image: "docker.io/redpandadata/redpanda:v26.3.2@sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd"
           imagePullPolicy: IfNotPresent
           # The redpanda binary itself (not `rpk redpanda start`, which rewrites redpanda.yaml): one shard, a fixed
           # Seastar memory below the container limit, overprovisioned (no CPU pinning on a shared node).
@@ -1939,7 +1939,7 @@ metadata:
     helm.sh/chart: databases-0.1.0
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:12688a494f25aa0b7e1e3cd1800abe85b427fd1a09c991668a48162e3431a2af
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:bd26815770c863bc4b93365fa90a978b7c82003e4795bd371250cecc5de6637b
   enableSuperuserAccess: false
   storage:
     size: 5Gi
@@ -2082,7 +2082,7 @@ metadata:
     helm.sh/chart: databases-0.1.0
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:12688a494f25aa0b7e1e3cd1800abe85b427fd1a09c991668a48162e3431a2af
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:bd26815770c863bc4b93365fa90a978b7c82003e4795bd371250cecc5de6637b
   enableSuperuserAccess: false
   storage:
     size: 1Gi
@@ -2259,7 +2259,7 @@ spec:
         app.kubernetes.io/name: redpanda-bootstrap
         app.kubernetes.io/part-of: hoops-academy
       annotations:
-        checksum/config: "0f7330d97eabb5d2"
+        checksum/config: "25ff2c3aad0a3acc"
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
@@ -2272,7 +2272,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: bootstrap
-          image: "docker.io/redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5"
+          image: "docker.io/redpandadata/redpanda:v26.3.2@sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd"
           imagePullPolicy: IfNotPresent
           command: [bash, /bootstrap/bootstrap.sh]
           env:
