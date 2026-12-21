@@ -238,7 +238,7 @@ metadata:
     app.kubernetes.io/instance: hoops
     app.kubernetes.io/part-of: hoops-academy
     app.kubernetes.io/component: identity
-    app.kubernetes.io/version: "26.8.2"
+    app.kubernetes.io/version: "26.8.4"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: keycloak-0.7.0
 data:
@@ -1404,7 +1404,7 @@ metadata:
     app.kubernetes.io/instance: hoops
     app.kubernetes.io/part-of: hoops-academy
     app.kubernetes.io/component: identity
-    app.kubernetes.io/version: "26.8.2"
+    app.kubernetes.io/version: "26.8.4"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: keycloak-0.7.0
   annotations:
@@ -1425,13 +1425,13 @@ spec:
         app.kubernetes.io/instance: hoops
         app.kubernetes.io/part-of: hoops-academy
         app.kubernetes.io/component: identity
-        app.kubernetes.io/version: "26.8.2"
+        app.kubernetes.io/version: "26.8.4"
         app.kubernetes.io/managed-by: Helm
         helm.sh/chart: keycloak-0.7.0
       annotations:
-        checksum/realm: bfc9180dd4484c3b866a4ebe1c1d2b6b01801cef24b4b92844e4c74614442ce2
-        checksum/theme: d5ee7cd096d44a020e2627d6b12c68206bd06c61dddefb8eaf1501b07c2fe1bd
-        checksum/blocklist: 6278d02f8c3e90cfe61bd20f46064628903cdd8b068c2b6dc72550f4caaa9966
+        checksum/realm: ccab66fd5d51429504b900c257c400712ee42fbcbce237f05a49d10ed1d2327d
+        checksum/theme: 312fb7d1c28c83302d008b8858055686dd0fce67a47e622dce0769703938265f
+        checksum/blocklist: ff11a5731505e99272e0cf84cacc6816c97b111de7b5739028fba13440c7c19b
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -1444,7 +1444,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: keycloak
-          image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+          image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
           imagePullPolicy: IfNotPresent
           # Production mode. Realm import is skipped when the realm already exists (IGNORE_EXISTING).
           args: ["start", "--import-realm"]
@@ -1840,7 +1840,7 @@ spec:
         app.kubernetes.io/part-of: hoops-academy
       annotations:
         # Node configuration and bootstrap properties change -> restart (they are read at start).
-        checksum/config: "7f2e3690d3b39557"
+        checksum/config: "15f2e91585ed60c5"
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -1854,7 +1854,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: redpanda
-          image: "docker.io/redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5"
+          image: "docker.io/redpandadata/redpanda:v26.3.2@sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd"
           imagePullPolicy: IfNotPresent
           # The redpanda binary itself (not `rpk redpanda start`, which rewrites redpanda.yaml): one shard, a fixed
           # Seastar memory below the container limit, overprovisioned (no CPU pinning on a shared node).
@@ -1939,7 +1939,7 @@ metadata:
     helm.sh/chart: databases-0.1.0
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:12688a494f25aa0b7e1e3cd1800abe85b427fd1a09c991668a48162e3431a2af
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:fadec19fa20bff42f0bdeeb340b990b1f82fcd15510b8dcc942f9f362a893206
   enableSuperuserAccess: false
   storage:
     size: 5Gi
@@ -2082,7 +2082,7 @@ metadata:
     helm.sh/chart: databases-0.1.0
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:12688a494f25aa0b7e1e3cd1800abe85b427fd1a09c991668a48162e3431a2af
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:fadec19fa20bff42f0bdeeb340b990b1f82fcd15510b8dcc942f9f362a893206
   enableSuperuserAccess: false
   storage:
     size: 1Gi
@@ -2161,7 +2161,7 @@ metadata:
     app.kubernetes.io/instance: hoops
     app.kubernetes.io/part-of: hoops-academy
     app.kubernetes.io/component: identity
-    app.kubernetes.io/version: "26.8.2"
+    app.kubernetes.io/version: "26.8.4"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: keycloak-0.7.0
 spec:
@@ -2197,7 +2197,7 @@ metadata:
     app.kubernetes.io/instance: hoops
     app.kubernetes.io/part-of: hoops-academy
     app.kubernetes.io/component: identity
-    app.kubernetes.io/version: "26.8.2"
+    app.kubernetes.io/version: "26.8.4"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: keycloak-0.7.0
 spec:
@@ -2259,7 +2259,7 @@ spec:
         app.kubernetes.io/name: redpanda-bootstrap
         app.kubernetes.io/part-of: hoops-academy
       annotations:
-        checksum/config: "0f7330d97eabb5d2"
+        checksum/config: "25ff2c3aad0a3acc"
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
@@ -2272,7 +2272,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: bootstrap
-          image: "docker.io/redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5"
+          image: "docker.io/redpandadata/redpanda:v26.3.2@sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd"
           imagePullPolicy: IfNotPresent
           command: [bash, /bootstrap/bootstrap.sh]
           env:
