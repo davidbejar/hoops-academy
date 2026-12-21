@@ -14,12 +14,12 @@
 ARG APP_SOURCE=maven
 # Maven builder of the shipped jars: version and digest of the multi-arch index (scripts/bump_pins.py picks the newest tag
 # published for amd64 and arm64; 3.10.2 was amd64 only on 2026-11-29). The checksum policy of .mvn/maven.config applies.
-ARG MAVEN_IMAGE=docker.io/library/maven:3.10.0-eclipse-temurin-25@sha256:84bd96155bf37d1be2858433aee89320f487c2d21faf06406640e7dc2b82d686
+ARG MAVEN_IMAGE=docker.io/library/maven:3.10.3-eclipse-temurin-25@sha256:76d19431f9ac48f100fc7b0ba10590c643816dfbe302edc8edeca954c4772cbd
 # Distroless Java 25 (ADR-0054): Debian 13, Temurin JRE, user nonroot (65532), no shell, no package manager. Distroless
 # publishes floating tags only, so the pin is the digest (trivy DS-0001) of the multi-arch index of
 # `java25-debian13:nonroot`. The weekly scripts/bump-pins.sh moves the digest; a new JDK or Debian major changes the name
 # here and in scripts/bump_pins.py.
-ARG RUNTIME_IMAGE=gcr.io/distroless/java25-debian13:nonroot@sha256:4618e7a1a1f5177222985347e1ffd503076f6be5837b89c8fd02800bd8551bde
+ARG RUNTIME_IMAGE=gcr.io/distroless/java25-debian13:nonroot@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca
 
 # ---------- stage 1a: build with Maven ---------------------------------------------------------------------------
 FROM ${MAVEN_IMAGE} AS app-maven

@@ -725,7 +725,7 @@ metadata:
     app.kubernetes.io/instance: hoops
     app.kubernetes.io/part-of: hoops-academy
     app.kubernetes.io/component: identity
-    app.kubernetes.io/version: "26.8.2"
+    app.kubernetes.io/version: "26.8.4"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: keycloak-0.7.0
 spec:
@@ -743,13 +743,13 @@ spec:
         app.kubernetes.io/instance: hoops
         app.kubernetes.io/part-of: hoops-academy
         app.kubernetes.io/component: identity
-        app.kubernetes.io/version: "26.8.2"
+        app.kubernetes.io/version: "26.8.4"
         app.kubernetes.io/managed-by: Helm
         helm.sh/chart: keycloak-0.7.0
       annotations:
-        checksum/realm: 871e81d619455d2376a9fe7e8560140c2f5cb915b2b19f6c5de1a96d22612438
-        checksum/theme: d5ee7cd096d44a020e2627d6b12c68206bd06c61dddefb8eaf1501b07c2fe1bd
-        checksum/blocklist: 6278d02f8c3e90cfe61bd20f46064628903cdd8b068c2b6dc72550f4caaa9966
+        checksum/realm: b29ae91f6d194f0dd5d1d9adc1ca319eaf5ad7ded010aa69d0470f4b8043ae6f
+        checksum/theme: 312fb7d1c28c83302d008b8858055686dd0fce67a47e622dce0769703938265f
+        checksum/blocklist: ff11a5731505e99272e0cf84cacc6816c97b111de7b5739028fba13440c7c19b
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -762,7 +762,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: keycloak
-          image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+          image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
           imagePullPolicy: IfNotPresent
           # Production mode. Realm import is skipped when the realm already exists (IGNORE_EXISTING).
           args: ["start", "--import-realm"]
