@@ -8,12 +8,12 @@
 # Envoy Gateway v1.10.x bundles and needs Gateway API v1.6.1, Kubernetes 1.34 to 1.37 (CRDs installed by its chart;
 # compatibility matrix: https://gateway.envoyproxy.io/news/releases/matrix/). Bump both together, see
 # docs/adr/0031-gateway-api.md (amendment WP100).
-ENVOY_GATEWAY_VERSION="v1.10.0"
+ENVOY_GATEWAY_VERSION="v1.10.1"
 GATEWAY_API_VERSION="v1.6.1"
 # CloudNativePG: the operator manifest of the release (a release asset, not a branch file), applied only when its SHA-256
 # is the one pinned here (TM-04). scripts/bump_pins.py moves both: the digest GitHub records for the asset.
-CNPG_VERSION="1.30.2"
-CNPG_MANIFEST_SHA256="ea4cc355b394e10661d30c6b409cefb19029dd973bccb76b1ed8c789985bc68c"
+CNPG_VERSION="1.31.0"
+CNPG_MANIFEST_SHA256="8c21ba315125dc9b32f7c7e91dd25afd417b13865d5d4b1fd924b3387a404520"
 # Stakater Reloader (WP87, ADR-0012 amendment): rolls every Deployment/StatefulSet annotated with
 # secret.reloader.stakater.com/auto (the chart with global.reloader.enabled, on in values-kind.yaml and values-cloud.yaml;
 # envoy-ratelimit through eg_values) when a Secret it reads changes, whether ESO refreshed it or secrets.sh re-applied it.

@@ -3,7 +3,7 @@ name: keycloak
 description: Keycloak (official image, production `start`) for realm academy; realm imported from infra/keycloak.
 type: application
 version: 0.7.0
-appVersion: "26.8.2"
+appVersion: "26.8.4"
 # Its NetworkPolicy comes from the library chart hoops-lib (ADR-0068, WP151). Inside the umbrella the copy under its
 # charts/ serves; rendered alone, run `helm dependency update --skip-refresh` first (deploy/helm/tests/run.sh does it).
 dependencies:
