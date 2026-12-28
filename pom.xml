@@ -36,17 +36,17 @@
     <openapi-request-validator.version>3.0.0</openapi-request-validator.version>
     <!-- not in the Quarkus BOM; managed here once for every module (WP137, LIB-10) -->
     <assertj.version>3.27.7</assertj.version>
-    <wiremock.version>3.13.2</wiremock.version>
+    <wiremock.version>3.13.3</wiremock.version>
     <!-- 2.0.x is the newest line on Jackson 2 (3.x moved to tools.jackson / Jackson 3) -->
     <json-schema-validator.version>2.0.8</json-schema-validator.version>
 
     <compiler-plugin.version>3.16.0</compiler-plugin.version>
-    <surefire-plugin.version>3.6.1</surefire-plugin.version>
+    <surefire-plugin.version>3.7.0</surefire-plugin.version>
     <jacoco.version>0.8.16</jacoco.version>
-    <pitest.version>1.30.2</pitest.version>
+    <pitest.version>1.31.0</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
-    <dependency-check.version>13.0.0</dependency-check.version>
-    <openapi-generator.version>7.27.0</openapi-generator.version>
+    <dependency-check.version>13.1.0</dependency-check.version>
+    <openapi-generator.version>7.28.0</openapi-generator.version>
     <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
     <spotbugs.version>4.10.5</spotbugs.version>
     <findsecbugs.version>1.14.0</findsecbugs.version>
@@ -78,7 +78,7 @@
     <!-- maintainability gate in verify (WP113, ADR-0053, docs/quality/pmd.md): PMD with config/pmd/ruleset.xml and CPD
          fail the build on any finding that config/pmd/exclude-*.properties does not accept (each with its reason). -->
     <pmd-plugin.version>3.28.0</pmd-plugin.version>
-    <pmd.version>7.29.0</pmd.version>
+    <pmd.version>7.30.0</pmd.version>
     <cpd.minimumTokens>100</cpd.minimumTokens>
   </properties>
 
